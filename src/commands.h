@@ -10,7 +10,9 @@
 //   '  (apostrophe, the Russian Э key)  mode on / off; while choosing a target: cancel; inside a
 //                                menu button's list: back
 //   PageDown / PageUp            next / previous button (while aiming: next / previous target)
-//   Ctrl+PageDown / PageUp       the selected object's buttons / the spell book
+//   Ctrl+PageDown / PageUp       the groups in a ring: each selected object (one per template, the
+//                                one the game's panel shows first), then the spell book; a button of
+//                                another selected object selects it alone before the press
 //   Home                         repeat; Shift+Home: what the button does (its tooltip)
 //   End                          press the button (while aiming: use it on the target). A menu
 //                                button (a fortress's Heroes, Fortress Upgrades) opens its own

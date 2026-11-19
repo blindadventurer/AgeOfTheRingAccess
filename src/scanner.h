@@ -44,6 +44,8 @@ void ScannerTestKeys(bool gameFocused);
 
 // For the command panel mode (commands.cpp).
 std::vector<uint32_t> ScannerSelection();  // selected objects (TheInGameUI selection list)
+// The current selection counts as spoken: a change the mod made and named itself.
+void ScannerSelectionHeard();
 std::vector<std::string> ScannerObjectiveTags();  // the mission's objective tags, in map.ini order
 std::wstring ScannerNameOf(uint32_t obj);
 std::string ScannerTemplateName(uint32_t obj);

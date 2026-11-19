@@ -1221,8 +1221,36 @@ std::vector<uint32_t> Selection() {
     return out;
 }
 
+// The player (2026-11-19) remembers the Witch-king and another hero selected "strangely" in a
+// Mordor skirmish on Minas Tirith, with no skills in command mode; the log of 2026-11-17 02:34-02:39
+// has the mod reading no selection at all after the Witch-king was revived. When the game's own
+// count (TheInGameUI+0x568) differs from the objects read, every node is logged once per change.
+void SelectionMismatchLog(const std::vector<uint32_t>& sel) {
+    static uint32_t lastCount = 0;
+    static size_t lastRead = 0;
+    uint32_t ui = U32(kTheInGameUI);
+    if (!Ptr(ui)) return;
+    uint32_t count = U32(ui + kUiSelectedCount);
+    if (count == lastCount && sel.size() == lastRead) return;
+    lastCount = count;
+    lastRead = sel.size();
+    if (count == sel.size()) return;
+    wchar_t b[200];
+    swprintf_s(b, L"selection mismatch: game count %u, objects read %zu", count, sel.size());
+    LogLine(b);
+    uint32_t head = U32(ui + kUiSelection);
+    uint32_t node = Ptr(head) ? U32(head) : 0;
+    for (int steps = 0; Ptr(node) && node != head && steps < 20; ++steps, node = U32(node)) {
+        uint32_t d = U32(node + 8), obj = Ptr(d) ? U32(d + kDrawableObject) : 0;
+        swprintf_s(b, L"  node %08X drawable %08X (vt %08X) object %08X (vt %08X) ", node, d, Ptr(d) ? U32(d) : 0, obj,
+                   Ptr(obj) ? U32(obj) : 0);
+        std::string t = Ptr(obj) ? game::ReadAsciiString(U32(U32(obj + kObjTemplate) + kTemplateName)) : std::string();
+        LogLine(b + Widen(t.c_str()));
+    }
+}
+
 std::wstring NameOf(uint32_t obj) {
-    std::string t = game::ReadAsciiString(U32(U32(obj + kObjTemplate) + kTemplateName));
+    std::string t =game::ReadAsciiString(U32(U32(obj + kObjTemplate) + kTemplateName));
     const ObjectInfo* info = ObjectsDbFind(t);
     return info && !info->displayName.empty() ? info->displayName : CleanName(t);
 }
@@ -1713,7 +1741,9 @@ uint32_t SelectedNear(float tx, float ty) {
 
 // Q selects every unit the player controls (the player, 2026-11-01; in the riddles
 // only Bilbo). Sent by scan code so the keyboard layout does not matter.
+DWORD g_ownQAt = 0;  // the mod's own Q: the army is not added to it (SelectAllTick)
 void PressSelectAll() {
+    g_ownQAt = GetTickCount();
     INPUT in[2] = {};
     in[0].type = in[1].type = INPUT_KEYBOARD;
     in[0].ki.wScan = in[1].ki.wScan = 0x10;  // Q
@@ -3054,6 +3084,7 @@ void ScannerTick() {
     }
     // Selection changes are spoken: the player selects with the game's own keys.
     std::vector<uint32_t> sel = Selection();
+    SelectionMismatchLog(sel);
     if (sel == g_lastSelection) return;
     g_lastSelection = sel;
     std::wstring t = sel.empty() ? L"Выделение снято" : L"Выделено: " + SelectionWords(sel);
@@ -3121,6 +3152,7 @@ void ScannerTestKeys(bool gameFocused) {
 }
 
 std::vector<uint32_t> ScannerSelection() { return Selection(); }
+void ScannerSelectionHeard() { g_lastSelection = Selection(); }
 
 std::vector<std::string> ScannerObjectiveTags() { return ObjectiveTags(); }
 
@@ -3459,7 +3491,56 @@ void RescueUnit() {
     else Speak(L"Не получилось", true);
 }
 
+// Q is the game's SELECT_ALL ("Selects all military units", lotr.str GUI:SelectAllDescription;
+// rotwk\lang\English.big commandmap.ini KEY_Q). Zero Hour's InGameUI::selectAllUnitsByType picks the
+// units on the screen first and searches the whole map only when the screen holds none; its filter
+// (kindOfUnitSelection) skips DOZER, HARVESTER, IGNORES_SELECT_ALL, contained, dead and not locally
+// controlled objects (EA source, CommandXlat.cpp MSG_META_SELECT_ALL, read 2026-11-19). A blind
+// player has no screen to aim: in Grey Company (log 2026-11-19 20:45-20:47) Q gave the seven heroes
+// and left the Grey Company horde 3 m away out (HYPOTHESIS: a horde's own drawable is not met by the
+// screen region test). After Q the mod adds every other unit of the player across the map with
+// the game's own exclusions, keeping what the game picked (Bilbo, owned by PlyrCivilian).
+DWORD g_selectAllAt = 0;
+bool g_qDown = false;
+
+void AddRestOfArmy() {
+    std::vector<uint32_t> sel = Selection();
+    Scan s = RunScan();
+    std::vector<uint32_t> add;
+    for (const Entry& e : s.entries) {
+        if (!e.addr || e.category != kMine || e.kind == kBuildings || e.pickup) continue;
+        if (std::find(sel.begin(), sel.end(), e.addr) != sel.end()) continue;
+        const ObjectInfo* info = ObjectsDbFind(e.tmpl);
+        if (!info || info->Has("STRUCTURE") || info->Has("DOZER") || info->Has("HARVESTER") ||
+            info->Has("IGNORES_SELECT_ALL"))
+            continue;
+        if (g_containOffset >= 0 && U32(e.addr + g_containOffset)) continue;  // in a building, a ship, a horde
+        add.push_back(e.addr);
+    }
+    std::wstring names;
+    for (size_t i = 0; i < add.size() && i < 8; ++i) names += (i ? L", " : L"") + Widen(ScannerTemplateName(add[i]).c_str());
+    LogLine(L"select all: game picked " + std::to_wstring(sel.size()) + L", mod adds " + std::to_wstring(add.size()) +
+            (add.empty() ? L"" : L": " + names));
+    if (add.empty()) return;
+    std::vector<uint32_t> all = sel;
+    all.insert(all.end(), add.begin(), add.end());
+    SelectObjectsDirect(all);
+}
+
+void SelectAllTick(bool gameFocused) {
+    bool down = gameFocused && MenuInBattle() && !WotrActive() && (GetAsyncKeyState('Q') & 0x8000) != 0;
+    bool mods = (GetAsyncKeyState(VK_CONTROL) & 0x8000) || (GetAsyncKeyState(VK_SHIFT) & 0x8000) ||
+                (GetAsyncKeyState(VK_MENU) & 0x8000);
+    if (down && !g_qDown && !mods && GetTickCount() - g_ownQAt > 1000) g_selectAllAt = GetTickCount();
+    g_qDown = down;
+    // The game answers Q on its own thread: its selection is read after it.
+    if (!g_selectAllAt || GetTickCount() - g_selectAllAt < 250) return;
+    g_selectAllAt = 0;
+    if (MenuInBattle()) AddRestOfArmy();
+}
+
 void ScannerKeys(bool gameFocused) {
+    SelectAllTick(gameFocused);
     static const int keys[] = {VK_NEXT, VK_PRIOR, VK_HOME, VK_END, VK_OEM_PERIOD, VK_F7};
     if (!gameFocused || !MenuInBattle() || CommandsActive()) {
         for (int vk : keys) g_keyDown[vk] = false;

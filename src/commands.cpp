@@ -1,6 +1,7 @@
 // Command panel mode: see commands.h.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -55,6 +56,13 @@ std::vector<Item> g_items;
 int g_index = 0;
 uint32_t g_owner = 0;
 std::string g_set;
+// Several objects selected: the game's panel shows one of them, not always the first read (Grey
+// Company log 2026-11-19 20:47:25: Halbarad read first, the windows held Elladan's
+// ElladanCommandSet_GreyCompany buttons). g_members: one per template, the panel's own first;
+// g_member picks the group 0 shows; g_selAtBuild: the selection the list was built for.
+std::vector<uint32_t> g_members;
+int g_member = 0;
+std::vector<uint32_t> g_selAtBuild;
 bool g_aiming = false;
 std::vector<ScanTarget> g_targets;
 int g_target = 0;
@@ -630,25 +638,77 @@ bool NameHero(Item& it, int position) {
     return true;
 }
 
-bool Build(int group, bool keepRange = false) {
+// The command set an object shows now: its template's, or the one a CommandSetUpgrade put in.
+const std::map<int, std::string>* SetOf(uint32_t obj, std::string& name) {
+    name = obj ? ScannerCommandSetName(obj) : std::string();
+    std::string over = obj ? CommandSetOverride(obj, name) : std::string();
+    if (!over.empty()) name = over;
+    const std::map<int, std::string>* set = name.empty() ? nullptr : CommandSetFind(name);
+    if (!set && !name.empty() && CommandsUseMapWith(name)) set = CommandSetFind(name);
+    return set;
+}
+
+// The buttons on the game's panel now (windows not hidden).
+std::set<std::string> PanelButtons() {
+    std::set<std::string> out;
+    uint32_t cb = U32(kTheControlBar);
+    for (int i = 0; Ptr(cb) && i < kCommandWindowCount; ++i) {
+        uint32_t win = U32(cb + kCommandWindows + i * 4);
+        if (!Ptr(win) || (U32(win + game::kWinStatus) & WIN_HIDDEN)) continue;
+        std::string n = WindowButton(win);
+        for (char& c : n) c = (char)toupper((unsigned char)c);
+        if (!n.empty()) out.insert(n);
+    }
+    return out;
+}
+
+// Selected objects, one per template, the one whose set best matches the panel first.
+std::vector<uint32_t> Members(const std::vector<uint32_t>& sel) {
+    std::vector<uint32_t> out;
+    std::set<std::string> seen;
+    for (uint32_t o : sel)
+        if (seen.insert(ScannerTemplateName(o)).second) out.push_back(o);
+    if (out.size() < 2) return out;
+    std::set<std::string> panel = PanelButtons();
+    size_t best = 0;
+    int bestScore = 0;
+    std::wstring scores;
+    for (size_t i = 0; i < out.size(); ++i) {
+        std::string name;
+        const std::map<int, std::string>* set = SetOf(out[i], name);
+        int score = 0;
+        if (set)
+            for (const auto& kv : *set) {
+                std::string b = kv.second;
+                for (char& c : b) c = (char)toupper((unsigned char)c);
+                score += panel.count(b) ? 1 : 0;
+            }
+        scores += L" " + Widen(ScannerTemplateName(out[i]).c_str()) + L"=" + std::to_wstring(score);
+        if (score > bestScore) bestScore = score, best = i;
+    }
+    LogLine(L"commands: " + std::to_wstring(sel.size()) + L" selected, panel " + std::to_wstring(panel.size()) +
+            L" buttons, match" + scores);
+    std::rotate(out.begin(), out.begin() + best, out.begin() + best + 1);
+    return out;
+}
+
+bool Build(int group, bool keepRange = false, int member = 0) {
     if (!keepRange) g_rangeStart = -1;
     g_items.clear();
     g_index = 0;
     g_group = group;
     g_owner = 0;
+    std::string mission = CommandsUseMission(ScannerObjectiveTags());
     if (group == 0) {
-        std::vector<uint32_t> sel = ScannerSelection();
-        if (!sel.empty()) g_owner = sel[0];
+        g_selAtBuild = ScannerSelection();
+        g_members = Members(g_selAtBuild);
+        g_member = g_members.empty() ? 0 : (member % (int)g_members.size() + (int)g_members.size()) % (int)g_members.size();
+        if (!g_members.empty()) g_owner = g_members[g_member];
     } else {
         g_owner = ScannerOwnObjectNamed("SpellBook");
     }
-    std::string mission = CommandsUseMission(ScannerObjectiveTags());
-    g_set = g_owner ? ScannerCommandSetName(g_owner) : std::string();
-    std::string over = g_owner ? CommandSetOverride(g_owner, g_set) : std::string();
-    if (!over.empty()) g_set = over;
     LogLine(L"commands: mission " + (mission.empty() ? std::wstring(L"none") : Widen(mission.c_str())));
-    const std::map<int, std::string>* set = g_set.empty() ? nullptr : CommandSetFind(g_set);
-    if (!set && !g_set.empty() && CommandsUseMapWith(g_set)) set = CommandSetFind(g_set);
+    const std::map<int, std::string>* set = SetOf(g_owner, g_set);
     if (set) {
         std::vector<std::pair<int, int>> ranges;  // the menu buttons' lists: first slot, count
         // Revive buttons stand for BuildableHeroesMP by their order in the set, the hidden
@@ -693,7 +753,44 @@ bool Build(int group, bool keepRange = false) {
 std::wstring GroupTitle() {
     if (g_rangeStart >= 0) return g_rangeTitle;
     if (g_group == 1) return L"Книга заклинаний";
-    return g_owner ? ScannerNameOf(g_owner) : L"Ничего не выделено";
+    if (!g_owner) return L"Ничего не выделено";
+    std::wstring t = ScannerNameOf(g_owner);
+    if (g_members.size() > 1)
+        t += L", " + std::to_wstring(g_member + 1) + L" из " + std::to_wstring(g_members.size()) + L" в выделении" +
+             (g_member ? L", при нажатии останется выделен он один" : L"");
+    return t;
+}
+
+bool SameObjects(std::vector<uint32_t> a, std::vector<uint32_t> b) {
+    std::sort(a.begin(), a.end());
+    std::sort(b.begin(), b.end());
+    return a == b;
+}
+
+// A button of another selected object than the one the panel shows: that object (all selected of its
+// template) is selected alone first, so the game's panel holds its buttons. True: ready to press.
+bool MakeOwnerShown(std::wstring& said) {
+    if (g_group != 0 || g_member == 0 || g_members.size() < 2 || !g_owner) return true;
+    std::string tmpl = ScannerTemplateName(g_owner);
+    std::vector<uint32_t> only;
+    for (uint32_t o : g_selAtBuild)
+        if (ScannerTemplateName(o) == tmpl) only.push_back(o);
+    SelectObjectsDirect(only);
+    for (int i = 0; i < 20; ++i) {
+        Sleep(50);
+        if (SameObjects(ScannerSelection(), only)) break;
+    }
+    Sleep(150);  // the panel follows the selection on a game frame
+    std::vector<uint32_t> now = ScannerSelection();
+    LogLine(L"commands: selected " + std::to_wstring(only.size()) + L" " + Widen(tmpl.c_str()) + L" alone for its button, now " +
+            std::to_wstring(now.size()) + L" selected");
+    if (!SameObjects(now, only)) return false;
+    ScannerSelectionHeard();
+    said = L"Выделен только " + ScannerNameOf(g_owner) + L". ";
+    g_selAtBuild = now;
+    g_members = {g_owner};
+    g_member = 0;
+    return true;
 }
 
 void Announce() {
@@ -977,12 +1074,17 @@ void Activate(bool quick = false) {
     const Item it = g_items[g_index];
     const CommandButtonInfo& b = *it.info;
     if (b.Has("NONPRESSABLE")) { Speak(L"Пассивное умение, нажимать не нужно", true); return; }
+    std::wstring alone;
+    if (!MakeOwnerShown(alone)) {
+        Speak(L"Не удалось выделить " + ScannerNameOf(g_owner) + L" отдельно, кнопка не нажата", true);
+        return;
+    }
     if (b.command == "PUSH_VISIBLE_COMMAND_RANGE") { OpenRange(it); return; }
     if (b.command == "POP_VISIBLE_COMMAND_RANGE") { CloseRange(); return; }
     bool pressed = false;
     if (b.command != "SPELL_BOOK" && Unavailable(it)) {
         LogLine(L"commands: unavailable " + Widen(it.button.c_str()));
-        Speak(L"Сейчас недоступно: " + it.label + L". Возможно, перезаряжается", true);
+        Speak(alone + L"Сейчас недоступно: " + it.label + L". Возможно, перезаряжается", true);
         return;
     }
     if (g_rangeStart < 0 && it.hotkey) {
@@ -993,7 +1095,7 @@ void Activate(bool quick = false) {
         pressed = MenuClickHud("SpellBookUI.Spell" + std::to_string(it.slot) + ".", false);
     } else if (Unavailable(it)) {
         LogLine(L"commands: unavailable " + Widen(it.button.c_str()));
-        Speak(L"Сейчас недоступно: " + it.label, true);
+        Speak(alone + L"Сейчас недоступно: " + it.label, true);
         return;
     } else {
         // InPalantir buttons also stand on the palantir, at place slot - 1 (log 2026-11-05 12:44:53).
@@ -1001,11 +1103,11 @@ void Activate(bool quick = false) {
     }
     LogLine(L"commands: activate slot " + std::to_wstring(it.slot) + L" " + Widen(it.button.c_str()) +
             (pressed ? L"" : L" (no way to press it)"));
-    if (!pressed) { Speak(it.label + L": кнопка не найдена", true); return; }
+    if (!pressed) { Speak(alone + it.label + L": кнопка не найдена", true); return; }
     Sleep(150);
-    if (NeedsTarget(b) && quick) AutoApply(it);
-    else if (NeedsTarget(b)) StartAiming(it);
-    else Speak(L"Нажато: " + it.label, true);
+    if (NeedsTarget(b) && quick) { if (!alone.empty()) Speak(alone, true); AutoApply(it); }
+    else if (NeedsTarget(b)) StartAiming(it, alone);
+    else Speak(alone + L"Нажато: " + it.label, true);
 }
 
 // Gate levers (Grey Company's barrow, Paths of the Dead grates 01-07): DwarfWaystone, INERT scenery in
@@ -1189,16 +1291,20 @@ void CommandsKeys(bool gameFocused) {
         Speak(L"Режим команд выключен", true);
         return;
     }
+    // Groups in a ring: each selected object (one per template, the panel's own first), then the
+    // spell book.
     if (ctrl && (next || prev)) {
-        Build(g_group == 0 ? 1 : 0);
+        int n = g_group == 0 ? (int)g_members.size() : (int)Members(ScannerSelection()).size();
+        if (g_group == 0 && next && g_member + 1 < n) Build(0, false, g_member + 1);
+        else if (g_group == 0 && prev && g_member > 0) Build(0, false, g_member - 1);
+        else if (g_group == 0) Build(1);
+        else Build(0, false, next ? 0 : n - 1);
         Show();
         return;
     }
     // A new selection while the mode is on: its buttons.
     if (g_group == 0 && (next || prev || home || end)) {
-        std::vector<uint32_t> sel = ScannerSelection();
-        uint32_t now = sel.empty() ? 0 : sel[0];
-        if (now != g_owner) {
+        if (!SameObjects(ScannerSelection(), g_selAtBuild)) {
             Build(0);
             Show();
             return;
