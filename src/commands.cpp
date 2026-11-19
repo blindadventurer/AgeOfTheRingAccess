@@ -1121,6 +1121,7 @@ void Activate(bool quick = false) {
 struct AutoLever {
     enum Stage { kIdle, kSelecting, kRestore } stage = kIdle;
     uint32_t lever = 0;
+    bool winch = false;  // AOTROsgiliathSecretDoor
     std::vector<uint32_t> before;
     DWORD since = 0, last = 0;
     bool restored = false;
@@ -1152,24 +1153,51 @@ void AutoLeverTick(bool gameFocused) {
     case AutoLever::kIdle: {
         if (g_active || g_aiming || TrainingActive()) return;
         uint32_t lever = ScannerOwnObjectNamed("DwarfWaystone");
-        if (!lever) return;
-        auto nt = g_al.nextTry.find(lever);
-        if (nt != g_al.nextTry.end() && now < nt->second) return;
+        bool winch = false;
+        int rule = -1;
+        if (lever) {
+            auto nt = g_al.nextTry.find(lever);
+            if (nt != g_al.nextTry.end() && now < nt->second) return;
+        } else {
+            // Winches (AOTROsgiliathSecretDoor, Command_ToggleGate too) stay ours after they open
+            // (Osgiliath's sewers), so a second press would shut the gate: with a guides.ini "winch"
+            // rule only while its script still waits, without one a single press.
+            for (uint32_t w : ScannerOwnObjectsNamed("AOTROsgiliathSecretDoor")) {
+                float wx = 0, wy = 0, wz = 0;
+                ScannerPosition(w, wx, wy, wz);
+                int r = ScannerWinchMayTurn(wx, wy);
+                if (r == 0) {  // open: a later reset (the sewer's fail) may shut it, then turn again
+                    g_al.tries.erase(w);
+                    continue;
+                }
+                auto nt = g_al.nextTry.find(w);
+                if (nt != g_al.nextTry.end() && now < nt->second) continue;
+                if (r < 0 && g_al.tries[w] >= 1) continue;
+                lever = w, winch = true, rule = r;
+                break;
+            }
+            if (!lever) return;
+        }
         int& n = g_al.tries[lever];
         if (n >= 3) {
             if (n == 3) {
                 ++n;
                 LogLine(L"lever: 3 tries and the lever is still ours, given up");
-                Speak(L"Рычаг не поддаётся. Он в списке мои: выделите его и нажмите Toggle Gate в командах", false);
+                Speak(winch ? L"Лебёдка не поворачивается. Она в списке мои: выделите её и нажмите Toggle Gate в командах"
+                            : L"Рычаг не поддаётся. Он в списке мои: выделите его и нажмите Toggle Gate в командах",
+                      false);
             }
             return;
         }
         ++n;
         g_al.lever = lever;
+        g_al.winch = winch;
         g_al.before = ScannerSelection();
         float x = 0, y = 0, z = 0;
         ScannerPosition(lever, x, y, z);
-        swprintf_s(b, L"lever: %08X at (%.0f, %.0f) is ours, try %d, selection of %zu kept", lever, x, y, n, g_al.before.size());
+        swprintf_s(b, L"lever: %08X at (%.0f, %.0f) is ours, %s, try %d, selection of %zu kept", lever, x, y,
+                   !winch ? L"gate lever" : rule > 0 ? L"winch, its open script waits" : L"winch without a rule", n,
+                   g_al.before.size());
         LogLine(b);
         SelectObjectDirect(lever, nullptr, nullptr);
         g_al.stage = AutoLever::kSelecting;
@@ -1195,7 +1223,7 @@ void AutoLeverTick(bool gameFocused) {
         swprintf_s(b, L"lever: selected %d, window %08X status %08X, pressed by %s %s", selected ? 1 : 0, win, status, how,
                    pressed ? L"sent" : L"FAILED");
         LogLine(b);
-        if (pressed) Speak(L"Рычаг потянут", false);
+        if (pressed) Speak(g_al.winch ? L"Лебёдка повёрнута, шлюз открывается" : L"Рычаг потянут", false);
         g_al.nextTry[g_al.lever] = now + 6000;  // still ours after 6 s: the press did not take
         g_al.stage = AutoLever::kRestore;
         g_al.since = now;

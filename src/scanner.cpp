@@ -291,6 +291,15 @@ struct Guide {
     std::set<std::string> threats;     // "threat = Template": enemies the sides do not show
 };
 std::map<std::string, Guide> g_guides;  // upper-case objective tag -> guide
+// "winch = x y | script" (any section): the winch standing there is turned only while the script
+// is active. Osgiliath's sewer winches 2026-11-20: "Sewer Gate 0N - Open" waits for the winch's
+// Upgrade_MiniHordeLvl3 (granted by the Lua OsgiliathDoorOpen), then "Sewer Gate - Disable" hands
+// the winch back to Player_1 after 6 s, open: a press then would close the gate.
+struct WinchRule {
+    float x = 0, y = 0;
+    std::string script;  // upper case
+};
+std::vector<WinchRule> g_winches;
 std::set<std::string> g_visited;         // "visit" places an own unit has stood at, by "x,y"
 std::set<uint32_t> g_pingsSeen;          // radar pings of type 0 already looked at
 std::map<uint32_t, DWORD> g_pingTick;    // ping -> when it was first seen, not the ones of a loaded game
@@ -392,6 +401,12 @@ void LoadGuides(const std::wstring& path, bool onlyNew) {
             gn.tmpl = UpperA(trim(val.substr(0, bar)));
             gn.words = Widen(trim(val.substr(bar2 + 1)).c_str());
             cur->names.push_back(gn);
+        } else if (key == "winch") {
+            size_t bar = val.find('|');
+            WinchRule wr;
+            if (bar == std::string::npos || sscanf_s(val.c_str(), "%f %f", &wr.x, &wr.y) != 2) continue;
+            wr.script = UpperA(trim(val.substr(bar + 1)));
+            g_winches.push_back(wr);
         } else if (key == "danger") {
             cur->danger = (float)atof(val.c_str());
         } else if (key == "threat") {
@@ -842,6 +857,8 @@ Scan RunScan() {
         else { e.name = CleanName(e.tmpl); e.nameSource = "template"; }
         if (rubble) { e.name += L", разрушено"; ++s.rubble; }
         if (lever) { e.name = L"рычаг ворот"; e.nameSource = "lever"; }
+        // Osgiliath's sewers, Pelargir, Cirith Ungol: the winch's own name is "Winch".
+        if (upper == "AOTROSGILIATHSECRETDOOR" && s.local && e.owner == s.local) { e.name = L"лебёдка шлюза"; e.nameSource = "winch"; }
         e.kind = info->Has("STRUCTURE") || lever ? kBuildings : hero ? kHeroes : kUnits;
         if (s.local && e.owner == s.local) e.category = kMine;
         else if (e.side == "Neutral") e.category = kNeutral;
@@ -3179,6 +3196,34 @@ uint32_t ScannerOwnObjectNamed(const char* part) {
         if (UpperA(TemplateOf(t).name).find(want) != std::string::npos) return p;
     }
     return 0;
+}
+
+std::vector<uint32_t> ScannerOwnObjectsNamed(const char* part) {
+    std::vector<uint32_t> out;
+    uint32_t local = LocalPlayer(), gl = U32(kTheGameLogic);
+    std::string want = UpperA(part);
+    int steps = 0;
+    for (uint32_t p = Ptr(gl) ? U32(gl + kListHead) : 0; IsObject(p) && steps < 20000; p = U32(p + kObjNext), ++steps) {
+        uint32_t t = U32(p + kObjTemplate);
+        if (!Ptr(t) || OwnerOf(p) != local) continue;
+        if (UpperA(TemplateOf(t).name).find(want) != std::string::npos) out.push_back(p);
+    }
+    return out;
+}
+
+int ScannerWinchMayTurn(float x, float y) {
+    const WinchRule* best = nullptr;
+    float bd = 30 * kUnitsPerMetre;
+    for (const WinchRule& w : g_winches) {
+        float d = std::hypot(w.x - x, w.y - y);
+        if (d < bd) bd = d, best = &w;
+    }
+    if (!best) return -1;
+    if (!g_scriptTableRead || ScriptTablesStamp() != g_scriptStamp) ReadScriptTable();
+    auto it = g_scriptTable.find(best->script);
+    uint8_t on = 0;
+    if (it == g_scriptTable.end() || !SafeRead(it->second + 0x40, &on, 1)) return -1;
+    return on ? 1 : 0;
 }
 
 bool ScannerPosition(uint32_t obj, float& x, float& y, float& z) {

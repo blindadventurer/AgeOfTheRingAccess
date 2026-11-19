@@ -52,6 +52,11 @@ std::string ScannerTemplateName(uint32_t obj);
 std::string ScannerCommandSetName(uint32_t obj);  // the template's CommandSet (template +0x70)
 // First object of the local player whose template name contains part ("SpellBook").
 uint32_t ScannerOwnObjectNamed(const char* part);
+std::vector<uint32_t> ScannerOwnObjectsNamed(const char* part);  // every one of them
+// A winch (AOTROsgiliathSecretDoor) is a toggle: a second press closes its gate again. guides.ini
+// "winch = x y | script" names the map script that waits for this winch to open. 1: that script is
+// active (the gate is shut, turn it); 0: it is off (open, leave it); -1: no rule within 30 m.
+int ScannerWinchMayTurn(float x, float y);
 bool ScannerPosition(uint32_t obj, float& x, float& y, float& z);
 constexpr int kTargetEnemy = 1, kTargetAlly = 2, kTargetNeutral = 4;
 struct ScanTarget {
