@@ -28,13 +28,16 @@ constexpr uintptr_t kTheScriptEngine = 0xDE3BAC;
 constexpr uint32_t kFlagMap = 0x191AC, kNodeLeft = 0x08, kNodeRight = 0x0C, kNodeScope = 0x10, kNodeName = 0x14,
                    kNodeValue = 0x18;
 constexpr uint32_t kObjBody = 0x25C, kBodySetIndestructible = 0x88;
-const char* const kFlagName = "FLAG - GATE HOLD";
+const char* const kHoldFlag = "FLAG - GATE HOLD";
+const char* const kStartedFlag = "FLAG - GATE ATTACK STARTED";
 const char* const kGateTemplate = "RBHELMSDEEPGATEDOORBIGNEW";
 
 bool g_held = false;     // the mod made the gate Indestructible and has not given it back
+int g_phase = 0;         // what the hold covers: 1 before the gate attack, 2 the 240 s hold
+bool g_offCleared = false;  // switch off: the gate given back once in this battle (a save may hold it)
 uint32_t g_gate = 0;
 DWORD g_last = 0, g_lastApply = 0;
-int g_loggedState = -2;
+int g_loggedHold = -2, g_loggedStarted = -2;
 
 uint32_t U32(uintptr_t a) {
     uint32_t v = 0;
@@ -49,7 +52,7 @@ std::string Upper(std::string s) {
 }
 
 // -1: no such flag (another map, or not set yet); 0 or 1: its value.
-int ReadGateHoldFlag(std::wstring* keys) {
+int ReadFlag(const char* flagName, std::wstring* keys) {
     uint32_t engine = U32(kTheScriptEngine);
     if (!Ptr(engine)) return -1;
     uint32_t header = U32(engine + kFlagMap);
@@ -64,7 +67,7 @@ int ReadGateHoldFlag(std::wstring* keys) {
         ++visited;
         std::string name = Upper(game::ReadAsciiString(U32(node + kNodeName)));
         size_t slash = name.rfind('/');
-        if ((slash == std::string::npos ? name : name.substr(slash + 1)) == kFlagName) {
+        if ((slash == std::string::npos ? name : name.substr(slash + 1)) == flagName) {
             uint8_t v = 0;
             SafeRead(node + kNodeValue, &v, 1);
             if (found < 1) found = v ? 1 : 0;
@@ -112,12 +115,15 @@ uint32_t FindGate() {
     return gate;
 }
 
-void Release(const wchar_t* why) {
+// clear = false leaves the gate as it is: when the gate attack starts, the map's own cinematic
+// ("Cinematic - Gate - Start") has just made it Indestructible until "Cinematic - Gate - Vulnerable".
+void Release(const wchar_t* why, bool clear = true) {
     if (!g_held) return;
     g_held = false;
+    g_phase = 0;
     uint32_t gate = g_gate;
-    if (gate) RunOnGameThread([gate] { SetIndestructible(gate, false); });
-    LogLine(std::wstring(L"gate hold: released, ") + why);
+    if (gate && clear) RunOnGameThread([gate] { SetIndestructible(gate, false); });
+    LogLine(std::wstring(L"gate hold: released, ") + why + (clear ? L"" : L", left to the map"));
 }
 
 }  // namespace
@@ -128,36 +134,64 @@ void GateHoldTick() {
     g_last = now;
     if (!MenuInBattle()) {
         g_held = false;  // a load or the menu: the game's own state comes back with the save
+        g_phase = 0;
+        g_offCleared = false;
         g_gate = 0;
-        g_loggedState = -2;
+        g_loggedHold = g_loggedStarted = -2;
         return;
     }
-    std::wstring keys;
-    int flag = ReadGateHoldFlag(g_loggedState == -2 ? &keys : nullptr);
-    if (flag != g_loggedState) {
-        if (keys.empty() && flag >= 0) ReadGateHoldFlag(&keys);
-        LogLine(L"gate hold: flag " + std::to_wstring(flag) + (keys.empty() ? L"" : L", keys" + keys));
-        g_loggedState = flag;
+    int hold = ReadFlag(kHoldFlag, nullptr), started = ReadFlag(kStartedFlag, nullptr);
+    if (hold != g_loggedHold || started != g_loggedStarted) {
+        std::wstring keys;
+        if (hold >= 0) ReadFlag(kHoldFlag, &keys);
+        if (started >= 0) ReadFlag(kStartedFlag, &keys);
+        LogLine(L"gate hold: flags hold " + std::to_wstring(hold) + L", attack started " + std::to_wstring(started) +
+                (keys.empty() ? L"" : L", keys" + keys));
+        g_loggedHold = hold;
+        g_loggedStarted = started;
     }
-    if (flag < 0) return;  // not Helm's Deep, or the hold was never started
-    if (!NoCatchAssistOn()) { Release(L"eased trials off"); return; }
-    if (flag == 0) {
+    if (hold < 0 && started < 0) return;  // not Helm's Deep
+    if (started < 0) started = 0;  // never set nor read yet: the map's lookup would make it 0
+    // The gate destroyed loses the mission while "Gate Attack Started" is 0 (the rams on the
+    // causeway during the Deeping Wall fight, Lose Condition clause 10) and while "Gate Hold" is 1
+    // (clause 14). Between them the map keeps it Indestructible itself; after the hold it may fall.
+    int phase = hold == 1 ? 2 : started == 0 ? 1 : 0;
+    if (!g_gate || ScannerObjectDead(g_gate)) g_gate = FindGate();
+    if (!NoCatchAssistOn()) {
         if (g_held) {
-            Release(L"the hold ended");
-            Speak(L"Ворота выстояли, отсчёт обороны кончился.", false);
+            Release(L"eased trials off");
+        } else if (phase && !g_offCleared && g_gate) {
+            uint32_t gate = g_gate;  // a save made while the mod held it keeps the flag
+            RunOnGameThread([gate] { SetIndestructible(gate, false); });
+            LogLine(L"gate hold: switch off, gate given back once");
+        }
+        g_offCleared = true;
+        return;
+    }
+    g_offCleared = false;
+    if (phase == 0) {
+        if (g_held) {
+            bool wasHold = g_phase == 2;
+            Release(wasHold ? L"the hold ended" : L"the gate attack started", wasHold);
+            if (wasHold) Speak(L"Ворота выстояли, отсчёт обороны кончился.", false);
         }
         return;
     }
-    if (!g_gate || ScannerObjectDead(g_gate)) g_gate = FindGate();
     if (!g_gate) return;
-    if (!g_held || now - g_lastApply > 5000) {  // again now and then: a script may clear it
+    if (!g_held || phase != g_phase || now - g_lastApply > 5000) {  // again now and then: a script may clear it
         uint32_t gate = g_gate;
         RunOnGameThread([gate] { SetIndestructible(gate, true); });
         g_lastApply = now;
-        if (!g_held) {
+        if (!g_held || phase != g_phase) {
+            bool first = !g_held;
             g_held = true;
-            LogLine(L"gate hold: hold on, gate kept standing");
-            Speak(L"Облегчение: пока идёт отсчёт обороны ворот, ворота не сломают.", false);
+            g_phase = phase;
+            LogLine(phase == 1 ? L"gate hold: on before the gate attack, gate kept standing"
+                               : L"gate hold: on for the 240 s hold, gate kept standing");
+            if (phase == 2)
+                Speak(L"Облегчение: пока идёт отсчёт обороны ворот, ворота не сломают.", false);
+            else if (first)
+                Speak(L"Облегчение: тараны не сломают главные ворота, пока идёт бой за стену.", false);
         }
     }
 }
