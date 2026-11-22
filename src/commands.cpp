@@ -10,6 +10,7 @@
 #include <vector>
 #include "commands.h"
 #include "culvert.h"
+#include "gatehold.h"
 #include "gadgets.h"
 #include "game.h"
 #include "gamethread.h"
@@ -1282,6 +1283,7 @@ void CommandsKeys(bool gameFocused) {
     AutoFireTick(gameFocused);
     AutoLeverTick(gameFocused);
     CulvertGuardTick();
+    GateHoldTick();
     if (TrainingActive()) return;
     static const int keys[] = {VK_OEM_7, VK_NEXT, VK_PRIOR, VK_HOME, VK_END};
     if (!gameFocused || !MenuInBattle()) {
