@@ -57,6 +57,8 @@ std::vector<uint32_t> ScannerOwnObjectsNamed(const char* part);  // every one of
 // "winch = x y | script" names the map script that waits for this winch to open. 1: that script is
 // active (the gate is shut, turn it); 0: it is off (open, leave it); -1: no rule within 30 m.
 int ScannerWinchMayTurn(float x, float y);
+// Every 250 ms: a trap winch's rescue ("| trap" rule): fetch a unit to the winch, walk the shut-in out.
+void ScannerWinchRescueTick();
 bool ScannerPosition(uint32_t obj, float& x, float& y, float& z);
 constexpr int kTargetEnemy = 1, kTargetAlly = 2, kTargetNeutral = 4;
 struct ScanTarget {

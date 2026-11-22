@@ -22,6 +22,7 @@ bool SpellStoreButtonWords(const std::string& button, bool skirmish, std::wstrin
 // commandset.ini), used by the spell store and the command panel mode (commands.cpp).
 struct CommandButtonInfo {
     std::string textKey, descriptKey, science;
+    std::string lacksKey;  // LacksPrerequisiteLabel: what the game shows while the button is greyed out
     std::string command;   // "SPECIAL_POWER", "UNIT_BUILD", "OBJECT_UPGRADE", "SPELL_BOOK", ... (upper-case)
     std::string options;   // " NEED_TARGET_ENEMY_OBJECT NEED_TARGET_POS ... " (upper-case, spaces around)
     std::string object;    // UNIT_BUILD / *_CONSTRUCT: the template built
@@ -42,6 +43,9 @@ const CommandButtonInfo* CommandButtonFind(const std::string& name);
 // The button's label without its "(&C)" part, and the hotkey letter after '&' (0: none).
 std::wstring CommandButtonLabel(const std::string& name, const CommandButtonInfo& b, wchar_t& hotkey);
 std::wstring CommandButtonDescription(const CommandButtonInfo& b);
+// The game's own words for a greyed-out button (Helm's Deep: "Go to the armoury to research this
+// equipment"); empty when the button has none.
+std::wstring CommandButtonLacks(const CommandButtonInfo& b);
 // The hero a REVIVE button of the player's fortress hires: "CreateAHero", the ring hero, or the
 // Nth of playertemplate.ini BuildableHeroesMP without CreateAHero for Command_GenericReviveSlotN
 // (HYPOTHESIS: the game fills the slots in that order). Empty when unknown.

@@ -90,6 +90,7 @@ const MapCommands* g_curMap = nullptr;
 void SetField(Button& b, const std::string& key, const std::string& value) {
     if (key == "TEXTLABEL") b.textKey = value;
     else if (key == "DESCRIPTLABEL") b.descriptKey = value;
+    else if (key == "LACKSPREREQUISITELABEL") b.lacksKey = value;
     else if (key == "SCIENCE") b.science = value;
     else if (key == "COMMAND") b.command = Upper(value);
     else if (key == "OPTIONS") b.options = " " + Upper(value) + " ";
@@ -334,6 +335,10 @@ std::string ReviveHero(const std::string& button, int position) {
 
 std::wstring CommandButtonDescription(const CommandButtonInfo& b) {
     return b.descriptKey.empty() ? std::wstring() : Clean(LookupStr(b.descriptKey));
+}
+
+std::wstring CommandButtonLacks(const CommandButtonInfo& b) {
+    return b.lacksKey.empty() ? std::wstring() : Clean(LookupStr(b.lacksKey));
 }
 
 int UpgradeCost(const std::string& upgrade) {

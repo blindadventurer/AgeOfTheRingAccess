@@ -1083,11 +1083,25 @@ void Activate(bool quick = false) {
     if (b.command == "POP_VISIBLE_COMMAND_RANGE") { CloseRange(); return; }
     bool pressed = false;
     if (b.command != "SPELL_BOOK" && Unavailable(it)) {
-        LogLine(L"commands: unavailable " + Widen(it.button.c_str()));
-        Speak(alone + L"Сейчас недоступно: " + it.label + L". Возможно, перезаряжается", true);
+        // The game's own reason when the button has one (Helm's Deep armour: "Go to the armoury to
+        // research this equipment"; the player heard only "maybe recharging", 2026-11-20 23:55-00:08).
+        std::wstring lacks = CommandButtonLacks(b);
+        LogLine(L"commands: unavailable " + Widen(it.button.c_str()) + (lacks.empty() ? L"" : L", lacks: " + lacks));
+        Speak(alone + L"Сейчас недоступно: " + it.label + (lacks.empty() ? L". Возможно, перезаряжается" : L". Игра пишет: " + lacks),
+              true);
         return;
     }
-    if (g_rangeStart < 0 && it.hotkey) {
+    // A letter two buttons share goes to the first of them in the game: Helm's Deep peasants have Repair
+    // Structure, Purchase Draft and Mundburg Steel Armour all on T, and ten presses of Draft bought
+    // nothing (log 2026-11-21 00:07:29-00:07:50). Such a button is pressed by its own window.
+    bool shared = false;
+    for (const Item& o : g_items)
+        if (o.button != it.button && o.hotkey && towupper(o.hotkey) == towupper(it.hotkey)) shared = true;
+    if (g_rangeStart < 0 && it.hotkey && shared) {
+        pressed = PressWindow(it) || MenuClickHud("CommandButtons." + std::to_string(it.slot - 1) + ".", false);
+        LogLine(L"commands: letter " + std::wstring(1, it.hotkey) + L" shared, pressed by window " + Widen(it.button.c_str()) +
+                (pressed ? L"" : L" FAILED"));
+    } else if (g_rangeStart < 0 && it.hotkey) {
         PressLetter(it.hotkey);
         pressed = true;
     } else if (b.command == "SPELL_BOOK") {
@@ -1152,6 +1166,7 @@ void AutoLeverTick(bool gameFocused) {
     switch (g_al.stage) {
     case AutoLever::kIdle: {
         if (g_active || g_aiming || TrainingActive()) return;
+        ScannerWinchRescueTick();  // Osgiliath: a unit shut in by winch 02 is let out
         uint32_t lever = ScannerOwnObjectNamed("DwarfWaystone");
         bool winch = false;
         int rule = -1;

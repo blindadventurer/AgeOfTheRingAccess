@@ -248,6 +248,12 @@ struct GuidePlace {
     // and nothing disables it, so off means fired even when the mod never saw it on: a save loaded
     // after it fired (Trollshaws' footprint clues, 2026-11-19).
     std::set<std::string> once;
+    // "turn <script>": like "once" (active from the map's start, one-shot, off means done, read the same
+    // after a save is loaded), but not a story chain: a later step that is done says nothing of this one.
+    // Osgiliath's winches 04, 03, 01 (map flags read 2026-11-20 22:1x): turned in any order, each "Sewer
+    // Gate 0N - Open" off once turned; turning back ("Close") or a failed run re-enables it. As plain
+    // scripts they read live after a load (never seen on), so "цели" went back to winch 4 (test 21:55).
+    std::set<std::string> turned;
     // "place = words | x y | while Template": listed only while an object of Template stands within 10 m
     // of the place (Grey Company's travel circles wait off the map until a script brings them in, and
     // are deleted once their region is done).
@@ -295,10 +301,22 @@ std::map<std::string, Guide> g_guides;  // upper-case objective tag -> guide
 // is active. Osgiliath's sewer winches 2026-11-20: "Sewer Gate 0N - Open" waits for the winch's
 // Upgrade_MiniHordeLvl3 (granted by the Lua OsgiliathDoorOpen), then "Sewer Gate - Disable" hands
 // the winch back to Player_1 after 6 s, open: a press then would close the gate.
+// Optional trap parts (Osgiliath's winch 02, map scripts read 2026-11-20 21:3x): turning it shuts grate
+// 03A, so whoever stands in "Area - Sewer - Trapped" (the east canal north of 03A) is shut in; the map
+// only plays lines ("Frodo: I'm trapped here!", test 21:03). Its "Sewer Gate 02 - Close" (the winch
+// turned back, Upgrade_MiniHordeLvl2) opens 03A again and re-enables "Sewer Gate 02 - Open".
+//   "| trap <script>"  the script active while the winch is open (Close)
+//   "| stand x y"      where a unit must stand for the winch to be ours ("Area - Sewer Lever 02")
+//   "| out x y"        where the shut-in units walk once 03A is open (south of 03A, north of 02A)
+//   "| poly x y; ..."  the trap's outline ("Area - Sewer - Trapped")
 struct WinchRule {
     float x = 0, y = 0;
-    std::string script;  // upper case
+    std::string script;      // upper case
+    std::string trapScript;  // upper case, empty: no trap
+    float standX = 0, standY = 0, outX = 0, outY = 0;
+    std::vector<std::pair<float, float>> poly;
 };
+std::vector<std::pair<float, float>> ParsePoints(const std::string& v);
 std::vector<WinchRule> g_winches;
 std::set<std::string> g_visited;         // "visit" places an own unit has stood at, by "x,y"
 std::set<uint32_t> g_pingsSeen;          // radar pings of type 0 already looked at
@@ -370,6 +388,9 @@ void LoadGuides(const std::wstring& path, bool onlyNew) {
                     else if (n.compare(0, 5, "once ") == 0) {
                         gp.scripts.push_back(UpperA(trim(n.substr(5))));
                         gp.once.insert(gp.scripts.back());
+                    } else if (n.compare(0, 5, "turn ") == 0) {
+                        gp.scripts.push_back(UpperA(trim(n.substr(5))));
+                        gp.turned.insert(gp.scripts.back());
                     } else if (!n.empty()) gp.scripts.push_back(UpperA(n));
                 }
             }
@@ -405,7 +426,18 @@ void LoadGuides(const std::wstring& path, bool onlyNew) {
             size_t bar = val.find('|');
             WinchRule wr;
             if (bar == std::string::npos || sscanf_s(val.c_str(), "%f %f", &wr.x, &wr.y) != 2) continue;
-            wr.script = UpperA(trim(val.substr(bar + 1)));
+            std::vector<std::string> parts;
+            std::stringstream ps(val.substr(bar + 1));
+            for (std::string part; std::getline(ps, part, '|');) parts.push_back(trim(part));
+            if (parts.empty()) continue;
+            wr.script = UpperA(parts[0]);
+            for (size_t i = 1; i < parts.size(); ++i) {
+                const std::string& p = parts[i];
+                if (p.compare(0, 5, "trap ") == 0) wr.trapScript = UpperA(trim(p.substr(5)));
+                else if (p.compare(0, 6, "stand ") == 0) sscanf_s(p.c_str() + 6, "%f %f", &wr.standX, &wr.standY);
+                else if (p.compare(0, 4, "out ") == 0) sscanf_s(p.c_str() + 4, "%f %f", &wr.outX, &wr.outY);
+                else if (p.compare(0, 5, "poly ") == 0) wr.poly = ParsePoints(p.substr(5));
+            }
             g_winches.push_back(wr);
         } else if (key == "danger") {
             cur->danger = (float)atof(val.c_str());
@@ -1015,6 +1047,7 @@ Scan RunScan() {
             if (g->second.places[k].step && stepListed) continue;
             if (g->second.places[k].step && anyHard && k <= lastHard) continue;
             if (OnceScriptFired(g->second.places[k].once)) continue;
+            if (OnceScriptFired(g->second.places[k].turned)) continue;
             if (!AnyScriptLive(g->second.places[k].scripts) || visited(g->second.places[k]) || plotBuilt(g->second.places[k])) continue;
             if (g->second.places[k].step) stepListed = true;
             // Gladden's Objective04: the chain of scripts starts at Elrond's chair in Rivendell.
@@ -1070,6 +1103,7 @@ Scan RunScan() {
         }
         if (!active) continue;
         for (size_t k = 0; k < kv.second.places.size(); ++k) {
+            if (OnceScriptFired(kv.second.places[k].turned)) continue;
             if (!AnyScriptLive(kv.second.places[k].scripts) || visited(kv.second.places[k]) || plotBuilt(kv.second.places[k])) continue;
             if (pre && outside(kv.second.places[k].x, kv.second.places[k].y)) continue;  // another story of the map
             if (!hintPlaces.insert({(int)kv.second.places[k].x, (int)kv.second.places[k].y}).second) continue;
@@ -3211,19 +3245,151 @@ std::vector<uint32_t> ScannerOwnObjectsNamed(const char* part) {
     return out;
 }
 
-int ScannerWinchMayTurn(float x, float y) {
+// 1 / 0 for an active / inactive script of the table, -1 when it is not there.
+static int ScriptOn(const std::string& upperName) {
+    if (upperName.empty()) return -1;
+    if (!g_scriptTableRead || ScriptTablesStamp() != g_scriptStamp) ReadScriptTable();
+    auto it = g_scriptTable.find(upperName);
+    uint8_t on = 0;
+    if (it == g_scriptTable.end() || !SafeRead(it->second + 0x40, &on, 1)) return -1;
+    return on ? 1 : 0;
+}
+
+static bool InPoly(const std::vector<std::pair<float, float>>& poly, float x, float y) {
+    if (poly.size() < 3) return false;
+    bool in = false;  // even-odd rule, as InGate
+    for (size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++) {
+        float x1 = poly[i].first, y1 = poly[i].second, x2 = poly[j].first, y2 = poly[j].second;
+        if ((y1 > y) != (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1) in = !in;
+    }
+    return in;
+}
+
+// Own living units (no winch) inside the rule's trap outline.
+static std::vector<uint32_t> TrappedUnits(const WinchRule& w) {
+    std::vector<uint32_t> out;
+    if (w.poly.size() < 3) return out;
+    ScannerForEachOwnObject([&](uint32_t p) {
+        if (ScannerObjectDead(p)) return;
+        if (UpperA(ScannerTemplateName(p)).find("AOTROSGILIATHSECRETDOOR") != std::string::npos) return;
+        float x, y, z;
+        if (ScannerPosition(p, x, y, z) && InPoly(w.poly, x, y)) out.push_back(p);
+    });
+    return out;
+}
+
+// Rescue state of a trap winch: set when the mod turned it back to free someone, cleared when the
+// winch is turned open again with nobody inside.
+static bool g_winchRescue = false;
+
+static const WinchRule* WinchRuleNear(float x, float y) {
     const WinchRule* best = nullptr;
     float bd = 30 * kUnitsPerMetre;
     for (const WinchRule& w : g_winches) {
         float d = std::hypot(w.x - x, w.y - y);
         if (d < bd) bd = d, best = &w;
     }
+    return best;
+}
+
+int ScannerWinchMayTurn(float x, float y) {
+    const WinchRule* best = WinchRuleNear(x, y);
     if (!best) return -1;
-    if (!g_scriptTableRead || ScriptTablesStamp() != g_scriptStamp) ReadScriptTable();
-    auto it = g_scriptTable.find(best->script);
-    uint8_t on = 0;
-    if (it == g_scriptTable.end() || !SafeRead(it->second + 0x40, &on, 1)) return -1;
-    return on ? 1 : 0;
+    int on = ScriptOn(best->script);
+    if (on < 0) return -1;
+    if (best->trapScript.empty()) return on;
+    // A trap winch. Never shut anyone in: while a unit stands in the trap, the winch is turned only to
+    // let it out (its Close script active: the winch is open and the unit is shut in).
+    std::vector<uint32_t> in = TrappedUnits(*best);
+    if (in.empty()) {
+        if (on == 1 && g_winchRescue) LogLine(L"winch rescue: nobody shut in any more, turning the winch open again");
+        return on;
+    }
+    if (ScriptOn(best->trapScript) == 1) {
+        if (!g_winchRescue) LogLine(L"winch rescue: " + std::to_wstring(in.size()) + L" shut in, turning the winch back");
+        g_winchRescue = true;
+        return 1;
+    }
+    return 0;  // the open script waits, but a unit stands in the trap: hold
+}
+
+// Every 250 ms from AutoLeverTick: the trap winch's rescue walks. Shut in (the Close script active):
+// the nearest free unit walks to the winch so that it becomes ours (AutoLeverTick then turns it back).
+// Rescue under way and the open script active again: the shut-in units walk out through the open grate.
+// Before the winch was ever turned, a unit in the trap only holds the winch, with one warning.
+void ScannerWinchRescueTick() {
+    static DWORD lastOrder = 0;
+    static std::set<std::string> said;
+    DWORD now = GetTickCount();
+    for (const WinchRule& w : g_winches) {
+        if (w.trapScript.empty() || w.poly.size() < 3) continue;
+        int open = ScriptOn(w.script), close = ScriptOn(w.trapScript);
+        if (open < 0 || close < 0) continue;
+        std::vector<uint32_t> in = TrappedUnits(w);
+        if (in.empty()) {
+            said.erase("hold"); said.erase("fetch"); said.erase("out");
+            if (close == 1 && g_winchRescue) {  // turned open again with nobody inside: done
+                g_winchRescue = false;
+                LogLine(L"winch rescue: done, everyone out and the winch open");
+                Speak(L"Все вышли из канала, решётки открыты. Ведите всех к выходу", false);
+            }
+            continue;
+        }
+        std::wstring names;
+        for (uint32_t p : in) names += (names.empty() ? L"" : L", ") + ScannerNameOf(p);
+        if (close == 1) {
+            // Shut in. Is someone at the winch? Else send the nearest free unit there.
+            bool atWinch = false;
+            uint32_t nearest = 0;
+            float nd = 1e9f;
+            ScannerForEachOwnObject([&](uint32_t p) {
+                if (ScannerObjectDead(p)) return;
+                if (UpperA(ScannerTemplateName(p)).find("AOTROSGILIATHSECRETDOOR") != std::string::npos) return;
+                if (std::find(in.begin(), in.end(), p) != in.end()) return;
+                float x, y, z;
+                if (!ScannerPosition(p, x, y, z)) return;
+                float d = std::hypot(x - w.standX, y - w.standY);
+                if (d < 6 * kUnitsPerMetre) atWinch = true;
+                if (d < nd) nd = d, nearest = p;
+            });
+            if (!said.count("fetch")) {
+                said.insert("fetch");
+                LogLine(L"winch rescue: shut in: " + names + (atWinch ? L"; a unit is at the winch" : L"; fetching one"));
+                Speak(names + L" заперт в канале. " +
+                          (nearest && !atWinch ? ScannerNameOf(nearest) + L" идёт к главной лебёдке, " : std::wstring()) +
+                          L"мод повернёт её обратно и выведет запертых",
+                      false);
+            }
+            if (!atWinch && nearest && w.standX != 0 && now - lastOrder > 5000) {
+                lastOrder = now;
+                MoveObjectTo(nearest, w.standX, w.standY, 0);
+            }
+        } else if (open == 1 && g_winchRescue) {
+            // The winch is turned back: the grate is open, walk them out.
+            if (!said.count("out")) {
+                said.insert("out");
+                LogLine(L"winch rescue: grate open, walking out: " + names);
+                Speak(L"Решётка открыта, вывожу из канала: " + names, false);
+            }
+            if (w.outX != 0 && now - lastOrder > 4000) {
+                lastOrder = now;
+                for (uint32_t p : in) MoveObjectTo(p, w.outX, w.outY, 0);
+            }
+        } else if (open == 1 && !said.count("hold")) {
+            // Only once the winch is ours (a unit stands by it): a hero walking the canal is no news.
+            bool ours = false;
+            for (uint32_t o : ScannerOwnObjectsNamed("AOTROsgiliathSecretDoor")) {
+                float x, y, z;
+                if (ScannerPosition(o, x, y, z) && std::hypot(x - w.x, y - w.y) < 5 * kUnitsPerMetre) ours = true;
+            }
+            if (!ours) continue;
+            said.insert("hold");
+            LogLine(L"winch rescue: holding the winch, in the trap: " + names);
+            Speak(L"Главную лебёдку пока не поворачиваю: " + names +
+                      L" в восточном канале, решётка запрёт. Сначала выведите из канала",
+                  false);
+        }
+    }
 }
 
 bool ScannerPosition(uint32_t obj, float& x, float& y, float& z) {
