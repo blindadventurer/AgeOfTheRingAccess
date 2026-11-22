@@ -614,6 +614,40 @@ bool AttackObject(uint32_t target, const std::vector<uint32_t>& selection) {
     return *sent;
 }
 
+// AICommandInterface::aiAttackObject (0x771380, thiscall on [obj+0x260]+0x20, ret 0xC: Object* victim,
+// int max shots, command source): AICommandParms(cmd 0xC, source) by 0x7536DD, the victim to parms
+// +0x14, the shots to parms +0x34, then the interface's vtable slot 0 (disassembly 2026-11-22). The
+// game calls it so at 0x7721BE ([obj+0x260]+0x20, its sibling 0x66C536 when a flag is set) and at
+// 0x851113 with 0x7FFFFFFF shots (no limit, as Zero Hour's NO_MAX_SHOTS_LIMIT).
+constexpr uintptr_t kAiAttackObject = 0x771380;
+
+namespace {
+bool AttackOneOnGameThread(uint32_t ai, uint32_t target) {
+    __try {
+        reinterpret_cast<void(__thiscall*)(void*, void*, int, int)>(kAiAttackObject)(
+            reinterpret_cast<void*>((uintptr_t)ai + 0x20), reinterpret_cast<void*>((uintptr_t)target), 0x7FFFFFFF, 0);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+}  // namespace
+
+std::vector<int> AttackWith(const std::vector<uint32_t>& attackers, uint32_t target, const std::vector<bool>& order) {
+    auto out = std::make_shared<std::vector<int>>(attackers.size(), -5);
+    RunOnGameThreadAndWait([attackers, target, order, out] {
+        for (size_t i = 0; i < attackers.size(); ++i) {
+            int r = AbleToAttack(attackers[i], target);
+            (*out)[i] = r;
+            if (r != 3 || i >= order.size() || !order[i]) continue;
+            uint32_t ai = 0;
+            if (!SafeReadU32(attackers[i] + kObjAI, ai) || !ai || !AttackOneOnGameThread(ai, target)) (*out)[i] = -2;
+            else (*out)[i] = 4;
+        }
+    });
+    return *out;
+}
+
 // MSG_ENTER = 0x42C (entry 0x42 of the switch at 0x7117C4, name at 0xC20F0C). The translator at
 // 0x81D846 appends object id 0, then the id of the drawable's object ([drawable + 0xFC] + 0x74).
 constexpr int kMsgEnter = 0x42C;

@@ -84,6 +84,7 @@ uintptr_t ScannerPlayerList();
 void ScannerForEachOwnObject(const std::function<void(uint32_t)>& fn);
 void ScannerForEachObject(const std::function<void(uint32_t)>& fn);
 std::vector<uint32_t> ScannerVisibleEnemies();  // units of "чужие", with the soldiers of their hordes
+int ScannerHordeOf(uint32_t obj);  // 1 a soldier of a horde, 0 not, -1 the field is not found yet
 // One scan for the tactics module: own objects (buildings too) and enemy units (other camp and
 // wild creatures, no buildings, nothing the story filter hides). seen: in the clear of the local
 // player's shroud now (status 0), so a report names only what a sighted player sees; all seen when

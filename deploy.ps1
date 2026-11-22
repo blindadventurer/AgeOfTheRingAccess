@@ -19,6 +19,7 @@ $files = @(
     @{ From = "$root\data\guides-auto.ini";         To = "$game\scripts\AotRAccess\guides-auto.ini" },
     @{ From = "$root\data\stealth.ini";             To = "$game\scripts\AotRAccess\stealth.ini" },
     @{ From = "$root\data\nocatch.ini";             To = "$game\scripts\AotRAccess\nocatch.ini" },
+    @{ From = "$root\data\assist.ini";              To = "$game\scripts\AotRAccess\assist.ini" },
     @{ From = "$root\data\maptext.txt";             To = "$game\scripts\AotRAccess\maptext.txt" },
     @{ From = "$root\data\roads.txt";               To = "$game\scripts\AotRAccess\roads.txt" },
     @{ From = "$root\data\gates.txt";               To = "$game\scripts\AotRAccess\gates.txt" },

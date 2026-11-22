@@ -19,6 +19,7 @@ $files = @(
     @{ From = "$root\data\guides-auto.ini";             To = "$data\guides-auto.ini" },
     @{ From = "$root\data\stealth.ini";                 To = "$data\stealth.ini" },
     @{ From = "$root\data\nocatch.ini";                 To = "$data\nocatch.ini" },
+    @{ From = "$root\data\assist.ini";                  To = "$data\assist.ini" },
     @{ From = "$root\data\maptext.txt";                 To = "$data\maptext.txt" },
     @{ From = "$root\data\roads.txt";                   To = "$data\roads.txt" },
     @{ From = "$root\data\gates.txt";                   To = "$data\gates.txt" },

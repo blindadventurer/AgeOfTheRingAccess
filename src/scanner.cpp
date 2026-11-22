@@ -3471,6 +3471,12 @@ std::vector<uint32_t> ScannerVisibleEnemies() {
     return out;
 }
 
+int ScannerHordeOf(uint32_t obj) {
+    if (g_containOffset < 0) return -1;
+    uint32_t h = U32(obj + g_containOffset);
+    return Ptr(h) && IsObject(h) ? 1 : 0;
+}
+
 std::vector<TacticalUnit> ScannerTactical() {
     Scan s = RunScan();
     std::vector<TacticalUnit> out;

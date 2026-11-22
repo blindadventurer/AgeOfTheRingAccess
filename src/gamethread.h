@@ -98,6 +98,12 @@ void ForceAttackObject(uint32_t obj, float x, float y, float z, HANDLE done = nu
 // The selected units attack an enemy by its id, when the game says at least one of them can.
 // False: not an enemy, or none can: the target gets no order.
 bool AttackObject(uint32_t target, const std::vector<uint32_t>& selection);
+// Unselected units attack one target by their own AI (aiAttackObject 0x771380, command source 0, no
+// shot limit), each only when the game's own check says it can hit it from where it stands (3; the
+// codes follow Zero Hour's CanAttackResult: 0 never, 1 bad shot, 2 after moving, 3 at once: HYPOTHESIS
+// for RotWK). order[i] false only asks. Waits for the game thread. Per attacker: the check's answer,
+// 4 when the order was given, -2 the order crashed, -1 the check crashed, -5 no answer.
+std::vector<int> AttackWith(const std::vector<uint32_t>& attackers, uint32_t target, const std::vector<bool>& order);
 // The selected units enter the object (a garrison, a hiding bush), as a right click on it orders:
 // MSG_ENTER (0x42C) with object id 0 (the selection) and the container's id, the game's translator
 // at 0x81D846. False when the message could not be made.

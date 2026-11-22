@@ -47,6 +47,13 @@ constexpr int kGenericScripts = 32;
 
 uintptr_t g_resume = kEvaluate + 5;
 volatile int g_on = 0;
+// Eased trials (training menu): scripts of data\assist.ini held back the same way, with a switch of
+// their own. g_any is what the stub tests: either switch on.
+volatile int g_assist = 0, g_any = 0;
+std::set<std::string> g_assistNames;
+std::map<std::string, std::vector<std::string>> g_assistByMap;
+std::map<std::string, std::wstring> g_assistSay;  // mission -> what the switch does there
+std::wstring g_assistFlagFile;
 bool g_hooked = false;
 std::wstring g_flagFile;
 std::set<std::string> g_names;                       // upper case, of all missions
@@ -87,6 +94,11 @@ std::string Key(const std::string& name) {
     return slash == std::string::npos || g_names.count(u) || g_force.count(u) ? u : u.substr(slash + 1);
 }
 bool Listed(const std::string& name) { return g_names.count(Key(name)) > 0; }
+bool AssistListed(const std::string& name) {
+    std::string u = Upper(name);
+    size_t slash = u.rfind('/');
+    return g_assistNames.count(u) || (slash != std::string::npos && g_assistNames.count(u.substr(slash + 1)));
+}
 Force* Forced(const std::string& name) {
     auto it = g_force.find(Key(name));
     return it == g_force.end() ? nullptr : &it->second;
@@ -134,6 +146,7 @@ bool NearOwn(Force& f) {
 std::unordered_map<uint32_t, int> g_seen;
 std::vector<Force*> g_forceBySeen;
 std::set<uint32_t> g_sideBlocked;           // Scripts of the sides' tables that are listed
+std::set<uint32_t> g_sideAssist;            // the same for the eased trials
 std::set<std::string> g_saidBlocked;
 uint32_t g_tables = 0, g_calls = 0;
 bool g_built = false;
@@ -149,6 +162,7 @@ uint32_t TablesStamp() {
 
 void ReadSideTables() {
     g_sideBlocked.clear();
+    g_sideAssist.clear();
     uint32_t sides = Field(kTheSidesList);
     int count = sides ? (int)Field(sides + 0x3C) : 0, all = 0;
     for (int i = 0; i < count && i < 32; ++i) {
@@ -159,11 +173,16 @@ void ReadSideTables() {
             uint32_t value = Field(e + 0x10), key = Field(e + 8);
             if (!value || !key) continue;
             ++all;
-            if (Listed(game::ReadAsciiString(key))) g_sideBlocked.insert(value + 4);
+            std::string name = game::ReadAsciiString(key);
+            if (Listed(name)) g_sideBlocked.insert(value + 4);
+            if (AssistListed(name)) {
+                g_sideAssist.insert(value + 4);
+                LogLine(L"nocatch: eased trial script found: " + Widen(name.c_str()));
+            }
         }
     }
     wchar_t b[100];
-    swprintf_s(b, L"nocatch: side tables hold %d scripts, %zu of them listed", all, g_sideBlocked.size());
+    swprintf_s(b, L"nocatch: side tables hold %d scripts, %zu of them listed, %zu eased", all, g_sideBlocked.size(), g_sideAssist.size());
     LogLine(b);
 }
 
@@ -188,10 +207,14 @@ std::string CopyName(uint32_t script, uint32_t team) {
     return std::string();
 }
 
-// On the game thread, for every script evaluated while the mode is on: 0 runs it, 1 answers false,
-// 2 answers true.
+// On the game thread, for every script evaluated while a switch is on. Kinds kept per Script: 0 runs,
+// 1 stealth's hold, -1 the eased trials' hold, 2 + i stealth's forcing rule i. Answers: 0 runs it,
+// 1 answers false, 2 answers true.
 int Answer(int kind) {
-    if (kind < 2) return kind;
+    if (kind == 0) return 0;
+    if (kind == 1) return g_on ? 1 : 0;
+    if (kind == -1) return g_assist ? 1 : 0;
+    if (!g_on) return 0;
     size_t i = (size_t)(kind - 2);
     return i < g_forceBySeen.size() && NearOwn(*g_forceBySeen[i]) ? 2 : 0;
 }
@@ -199,13 +222,23 @@ int Answer(int kind) {
 int __cdecl Blocked(uint32_t script, uint32_t team) {
     if (!g_built || (++g_calls & 0xFF) == 0) Refresh();
     auto it = g_seen.find(script);
-    if (it != g_seen.end()) return Answer(it->second);
+    if (it != g_seen.end()) {
+        int answer = Answer(it->second);
+        static DWORD lastHeld = 0;
+        if (answer == 1 && it->second == -1 && GetTickCount() - lastHeld > 30000) {
+            lastHeld = GetTickCount();
+            LogLine(L"nocatch: eased trial, holding back a script");
+        }
+        return answer;
+    }
     if (g_seen.size() > 30000) g_seen.clear();
     bool blocked = g_sideBlocked.count(script) > 0;
+    bool eased = g_sideAssist.count(script) > 0;
     std::string name;
     if (team) {
         name = CopyName(script, team);
         blocked = blocked || (!name.empty() && Listed(name));
+        eased = eased || (!name.empty() && AssistListed(name));
         if (g_samples < 8 && !name.empty()) {
             ++g_samples;
             LogLine(L"nocatch: a team's script " + Widen(name.c_str()));
@@ -218,17 +251,25 @@ int __cdecl Blocked(uint32_t script, uint32_t team) {
             return Answer(2 + (int)i);
         }
     }
-    g_seen[script] = blocked;
-    if (blocked && g_saidBlocked.insert(name).second) {
-        LogLine(L"nocatch: holding back " + Widen((name.empty() ? std::string("a script of a side") : name).c_str()));
+    int kind = blocked ? 1 : eased ? -1 : 0;
+    g_seen[script] = kind;
+    if (kind && g_saidBlocked.insert(name + (eased ? "|eased" : "")).second) {
+        LogLine(std::wstring(L"nocatch: ") + (eased ? L"eased trial, " : L"") + L"seen " +
+                Widen((name.empty() ? std::string("a script of a side") : name).c_str()));
     }
-    return blocked;
+    int answer = Answer(kind);
+    static DWORD lastHeld = 0;
+    if (answer == 1 && eased && GetTickCount() - lastHeld > 30000) {
+        lastHeld = GetTickCount();
+        LogLine(L"nocatch: eased trial, holding back " + Widen((name.empty() ? std::string("a script of a side") : name).c_str()));
+    }
+    return answer;
 }
 
 // Entry: [esp] = return address, [esp+4] = Script*, [esp+8] = Team*, ecx = ScriptEngine.
 __declspec(naked) void Stub() {
     __asm {
-        cmp dword ptr [g_on], 0
+        cmp dword ptr [g_any], 0
         je run
         pushad
         mov eax, [esp + 40]
@@ -282,6 +323,33 @@ void Load(const std::wstring& path) {
     LogLine(b);
 }
 
+// assist.ini: [map], "say = words" spoken when the switch goes on in that mission, then script names.
+void LoadAssist(const std::wstring& path) {
+    std::ifstream f(path, std::ios::binary);
+    std::string line, map;
+    while (std::getline(f, line)) {
+        line = Trim(line);
+        if (line.empty() || line[0] == ';') continue;
+        if (line.front() == '[' && line.back() == ']') {
+            map = line.substr(1, line.size() - 2);
+            continue;
+        }
+        if (line.rfind("say", 0) == 0 && line.find('=') != std::string::npos) {
+            std::string w = Trim(line.substr(line.find('=') + 1));
+            int n = MultiByteToWideChar(CP_UTF8, 0, w.c_str(), (int)w.size(), nullptr, 0);
+            std::wstring ws(n, L'\0');
+            MultiByteToWideChar(CP_UTF8, 0, w.c_str(), (int)w.size(), &ws[0], n);
+            g_assistSay[map] = ws;
+            continue;
+        }
+        g_assistByMap[map].push_back(line);
+        g_assistNames.insert(Upper(line));
+    }
+    wchar_t b[100];
+    swprintf_s(b, L"nocatch: eased trials: %zu scripts of %zu missions", g_assistNames.size(), g_assistByMap.size());
+    LogLine(b);
+}
+
 void Remember(bool on) {
     if (on) {
         std::ofstream(g_flagFile, std::ios::binary) << "on\n";
@@ -293,6 +361,7 @@ void Remember(bool on) {
 }  // namespace
 
 bool NoCatchOn() { return g_on != 0; }
+bool NoCatchAssistOn() { return g_assist != 0; }
 
 void NoCatchInit(const std::wstring& modDir) {
     Load(modDir + L"\\nocatch.ini");
@@ -301,6 +370,40 @@ void NoCatchInit(const std::wstring& modDir) {
         g_on = 1;
         LogLine(L"nocatch: on, remembered from the last game");
     }
+    LoadAssist(modDir + L"\\assist.ini");
+    g_assistFlagFile = modDir + L"\\assist-on.txt";
+    if (GetFileAttributesW(g_assistFlagFile.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        g_assist = 1;
+        LogLine(L"nocatch: eased trials on, remembered from the last game");
+    }
+    g_any = g_on || g_assist;
+}
+
+void NoCatchAssistToggle() {
+    if (!g_hooked) {
+        Speak(L"Облегчение не работает: игра другой версии", true);
+        return;
+    }
+    bool on = !g_assist;
+    g_assist = on ? 1 : 0;
+    g_any = g_on || g_assist;
+    if (on) std::ofstream(g_assistFlagFile, std::ios::binary) << "on\n";
+    else DeleteFileW(g_assistFlagFile.c_str());
+    std::string map = RoadsMapName(ScannerObjectiveTags());
+    auto it = g_assistByMap.find(map);
+    size_t count = it == g_assistByMap.end() ? 0 : it->second.size();
+    LogLine(L"nocatch: eased trials " + std::wstring(on ? L"on" : L"off") + L", mission " + Widen(map.c_str()) + L", scripts " +
+            std::to_wstring(count));
+    if (!on) {
+        Speak(L"Облегчённые испытания выключены", true);
+        return;
+    }
+    auto say = g_assistSay.find(map);
+    Speak(L"Облегчённые испытания включены. " +
+              (count && say != g_assistSay.end() ? say->second + L" "
+                                                  : std::wstring(L"В этой миссии облегчать нечего, сработает там, где есть. ")) +
+              L"Настройка сохраняется.",
+          true);
 }
 
 void NoCatchInstallHook() {
@@ -332,6 +435,7 @@ void NoCatchToggle() {
     }
     bool on = !g_on;
     g_on = on ? 1 : 0;
+    g_any = g_on || g_assist;
     Remember(on);
     std::string map = RoadsMapName(ScannerObjectiveTags());
     auto it = g_byMap.find(map);

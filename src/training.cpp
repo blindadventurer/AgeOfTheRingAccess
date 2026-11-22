@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include "commands.h"
+#include "culvert.h"
 #include "gamethread.h"
 #include "log.h"
 #include "memory.h"
@@ -39,7 +40,7 @@ using AddPoints = void(__thiscall*)(void*, int);
 using SetIndestructible = void(__thiscall*)(void*, int);
 using KillObject = void(__thiscall*)(void*, int, int);
 
-constexpr int kItems = 10;
+constexpr int kItems = 12;
 bool g_open = false, g_immortal = false, g_network = false;
 int g_index = 0;
 bool g_down[256] = {};
@@ -149,6 +150,8 @@ std::wstring ItemWords() {
         case 7: w = L"Убить выделенных: нажмите End дважды"; break;
         case 8: w = std::wstring(L"Вечная скрытность: ") + (NoCatchOn() ? L"включена" : L"выключена"); break;
         case 9: w = L"Убить видимых врагов: нажмите End дважды"; break;
+        case 10: w = std::wstring(L"Облегчённые испытания, например без факельщиков в Хельмовой пади: ") + (NoCatchAssistOn() ? L"включены" : L"выключены"); break;
+        case 11: w = std::wstring(L"Страж водостока в Хельмовой пади: ") + (CulvertGuardOn() ? L"включён" : L"выключен"); break;
         default: w = std::wstring(L"Бессмертие моих войск: ") + (g_immortal ? L"включено" : L"выключено");
     }
     return w + L", " + std::to_wstring(g_index + 1) + L" из " + std::to_wstring(kItems);
@@ -306,6 +309,8 @@ void TrainingKeys(bool gameFocused) {
             case 7: KillSelected(); break;
             case 8: NoCatchToggle(); break;
             case 9: KillVisibleEnemies(); break;
+            case 10: NoCatchAssistToggle(); break;
+            case 11: CulvertGuardToggle(); break;
             default: ToggleImmortal();
         }
     }
