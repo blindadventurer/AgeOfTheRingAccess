@@ -27,6 +27,7 @@ struct CommandButtonInfo {
     std::string options;   // " NEED_TARGET_ENEMY_OBJECT NEED_TARGET_POS ... " (upper-case, spaces around)
     std::string object;    // UNIT_BUILD / *_CONSTRUCT: the template built
     std::string upgrade;   // *_UPGRADE: the upgrade bought
+    std::string specialPower;  // SpecialPower = the power whose timer this button waits on
     bool autoAbility = false;  // AutoAbility = Yes: a right click on the button toggles autocast
     int rangeStart = -1, rangeCount = 0;  // PUSH_VISIBLE_COMMAND_RANGE: its sub-menu, counted from 0
     bool Has(const char* option) const { return options.find(std::string(" ") + option + " ") != std::string::npos; }

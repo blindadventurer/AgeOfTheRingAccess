@@ -12,8 +12,8 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
-#include "log.h"
-#include "memory.h"
+#include "../log.h"
+#include "../memory.h"
 #include "savefix.h"
 
 namespace {
@@ -95,17 +95,17 @@ __declspec(naked) void Stub() {
 
 }  // namespace
 
-void SaveFixInstallHook() {
+bool SaveFixInstallHook() {
     uint8_t code[sizeof kBytes];
     if (!SafeRead(kSite, code, sizeof code) || memcmp(code, kBytes, sizeof code) != 0) {
         LogLine(L"savefix: bytes differ, no hook");
-        return;
+        return false;
     }
     DWORD old = 0;
     auto at = reinterpret_cast<uint8_t*>(kSite);
     if (!VirtualProtect(at, sizeof code, PAGE_EXECUTE_READWRITE, &old)) {
         LogLine(L"savefix: VirtualProtect failed, no hook");
-        return;
+        return false;
     }
     int32_t rel = (int32_t)((uintptr_t)&Stub - (kSite + 5));
     at[0] = 0xE9;
@@ -114,4 +114,5 @@ void SaveFixInstallHook() {
     VirtualProtect(at, sizeof code, old, &old);
     FlushInstructionCache(GetCurrentProcess(), at, sizeof code);
     LogLine(L"savefix: hook installed");
+    return true;
 }

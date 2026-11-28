@@ -16,5 +16,8 @@
 //                              (no role chosen: the nearest seen enemy); cavalry on pikes asks
 //                              for a second press
 //   Ctrl+Shift+,               automatic reports on / off
+//   Alt+,                      smart attack: each selected unit attacks the foe within 150 m it beats
+//                              best by the game's weapon and armor tables; cavalry rides round foes
+//                              that beat it (pikes) on the way
 void TacticsTick();  // every 100 ms
 void TacticsKeys(bool gameFocused);

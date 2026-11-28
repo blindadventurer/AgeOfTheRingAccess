@@ -1,6 +1,7 @@
-// AotRAccess: accessibility mod for Age of the Ring (BFME2 RotWK, SAGE, 32-bit).
-// Loaded by Ultimate ASI Loader (winmm.dll proxy) from rotwk\scripts\AotRAccess.asi.
-// DllMain only starts a worker thread; everything else runs there.
+// AotRAccess core: accessibility mod for Age of the Ring (BFME2 RotWK, SAGE, 32-bit).
+// The loader (loader/loader.cpp, rotwk\scripts\AotRAccess.asi) loads this DLL
+// (scripts\AotRAccess\AotRAccessCore.dll, run from a copy) and calls CoreStart; for a hot reload
+// it cuts the hooks off, calls CoreStop and frees it. CoreStart only starts the worker thread.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <string>
@@ -9,12 +10,15 @@
 #include "game.h"
 #include "gamethread.h"
 #include "hints.h"
+#include "objtrace.h"
+#include "combat.h"
 #include <shellapi.h>
 #include "log.h"
 #include "menu.h"
 #include "nocatch.h"
 #include "objects_db.h"
-#include "savefix.h"
+#include "coreapi.h"
+#include "devserver.h"
 #include "scanner.h"
 #include "screens.h"
 #include "screentext.h"
@@ -51,13 +55,6 @@ static std::wstring FileVersion(const std::wstring& path) {
     return v;
 }
 
-static std::wstring LoadedModuleInfo(const wchar_t* name) {
-    HMODULE m = GetModuleHandleW(name);
-    if (!m) return std::wstring(name) + L"=not loaded";
-    std::wstring p = ModulePath(m);
-    return std::wstring(name) + L"=" + p + L" (" + FileVersion(p) + L")";
-}
-
 // The folder after "-mod" on the command line (the AotR folder), else the game folder.
 static std::wstring ModFolderFromCommandLine(const std::wstring& fallback) {
     int argc = 0;
@@ -70,36 +67,20 @@ static std::wstring ModFolderFromCommandLine(const std::wstring& fallback) {
     return result;
 }
 
-static BOOL CALLBACK FindVisibleWindow(HWND h, LPARAM found) {
-    DWORD pid = 0;
-    GetWindowThreadProcessId(h, &pid);
-    if (pid == GetCurrentProcessId() && IsWindowVisible(h)) {
-        *(HWND*)found = h;
-        return FALSE;
-    }
-    return TRUE;
-}
+static const LoaderApi* g_api = nullptr;
+static volatile LONG g_stop = 0;
+static HANDLE g_worker = nullptr;
+
+const LoaderApi* CoreApi() { return g_api; }
+CoreCallbacks* CoreHooks() { return g_api ? g_api->callbacks : nullptr; }
+bool CoreStopping() { return g_stop != 0; }
 
 static DWORD WINAPI Worker(LPVOID) {
     std::wstring exe = ModulePath(nullptr);
-    LogLine(L"AotRAccess loaded | bits=" + std::to_wstring(sizeof(void*) * 8) +
-            L" | build=" + std::wstring(_CRT_WIDE(__DATE__) L" " _CRT_WIDE(__TIME__)) +
-            L" | pid=" + std::to_wstring(GetCurrentProcessId()) +
-            L" | exe=" + exe + L" (" + FileVersion(exe) + L")");
-    LogLine(L"cmdline: " + std::wstring(GetCommandLineW()));
-    LogLine(L"loader: " + LoadedModuleInfo(L"winmm.dll") + L" | " + LoadedModuleInfo(L"dinput8.dll"));
-
-    SpeechStart(g_modDir);
-    Speak(L"AotR Access загружен.", true);
-
-    // Readiness signal for later stages: the game's first visible window.
-    HWND wnd = nullptr;
-    for (int i = 0; i < 1200 && !wnd; ++i) {  // up to 2 minutes
-        EnumWindows(FindVisibleWindow, (LPARAM)&wnd);
-        if (!wnd) Sleep(100);
-    }
-    LogLine(wnd ? L"window visible | " + LoadedModuleInfo(L"d3d9.dll")
-                : L"no visible window after 2 minutes");
+    LogLine(L"AotRAccess core loaded | generation " + std::to_wstring(g_api->generation) + L" | build=" +
+            std::wstring(_CRT_WIDE(__DATE__) L" " _CRT_WIDE(__TIME__)) + L" | exe=" + exe + L" (" + FileVersion(exe) + L")");
+    HWND wnd = g_api->window;
+    Speak(g_api->generation == 1 ? L"AotR Access загружен." : L"Мод обновлён.", true);
 
     if (!game::VersionGate()) {
         LogLine(L"version gate: unknown game.dat build, menu reading stays off");
@@ -115,21 +96,27 @@ static DWORD WINAPI Worker(LPVOID) {
     SpellsLoad(modFolder);
     MenuInit(wnd);
     ScannerInit(wnd, g_modDir);
+    WotrDataInit(g_modDir);
     WavesInit(g_modDir);
     HintsInit(g_modDir);
+    ObjTraceInit(g_modDir);
     NoCatchInit(g_modDir);
     WotrInit(modFolder);
     WotrSetupInit(modFolder);
     GameThreadInit(wnd);
-    RunOnGameThread(HintsInstallHook);  // on the game thread: executeAction cannot be mid-run
+    // The hooks themselves are the loader's; these hand it the core's handlers, on the game thread
+    // so a handler starts between two calls of the hooked function.
+    RunOnGameThread(HintsInstallHook);
     RunOnGameThread(NoCatchInstallHook);
-    RunOnGameThread(SaveFixInstallHook);
+    RunOnGameThread(CombatInstallHook);
+    DevServerStart();
 
     // Mod loop: screen and menu watchers every 100 ms, keys checked every 20 ms.
     bool dumpHeld = false;
-    for (int tick = 0;; ++tick) {
+    for (int tick = 0; !g_stop; ++tick) {
         Sleep(20);
         if (tick % 5 == 0) { ScreensTick(); MenuTick(); ScannerTick(); TacticsTick(); }
+        DevPump();  // dev server commands, on this thread with the scanner's state
         if (tick % 25 == 0) ScreenTextTick();
         bool focused = false;
         if (HWND fg = GetForegroundWindow()) {
@@ -137,6 +124,7 @@ static DWORD WINAPI Worker(LPVOID) {
             GetWindowThreadProcessId(fg, &pid);
             focused = pid == GetCurrentProcessId();
         }
+        focused = focused || DevFakeFocus();  // a dev server "key" command
         WotrKeys(focused);
         ScreenTextKeys(focused);
         if (!WotrActive()) MenuKeys(focused);
@@ -153,20 +141,33 @@ static DWORD WINAPI Worker(LPVOID) {
         if (dumpKey && !dumpHeld) ScreensDump();
         dumpHeld = dumpKey;
     }
+    DevServerStop();
+    LogLine(L"core: worker stopped");
+    return 0;
 }
 
-// Ultimate ASI Loader calls this after LoadLibrary, outside the loader lock.
-extern "C" __declspec(dllexport) void InitializeASI() {}
-
-BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
-    if (reason == DLL_PROCESS_ATTACH) {
-        DisableThreadLibraryCalls(module);
-        std::wstring self = ModulePath(module);           // ...\scripts\AotRAccess.asi
-        std::wstring base = self.substr(0, self.rfind(L'.'));
-        LogInit(base + L".log");
-        g_modDir = base;                                    // ...\scripts\AotRAccess
-        HANDLE t = CreateThread(nullptr, 0, Worker, nullptr, 0, nullptr);
-        if (t) CloseHandle(t);
+extern "C" __declspec(dllexport) bool __cdecl CoreStart(const LoaderApi* api) {
+    if (!api || api->version != kLoaderApiVersion) {
+        if (api && api->logPath) {
+            LogInit(api->logPath);
+            LogLine(L"core: loader API version " + std::to_wstring(api->version) + L", this core needs " +
+                    std::to_wstring(kLoaderApiVersion) + L": restart the game");
+        }
+        return false;
     }
-    return TRUE;
+    g_api = api;
+    LogInit(api->logPath);
+    g_modDir = api->modDir;
+    g_worker = CreateThread(nullptr, 0, Worker, nullptr, 0, nullptr);
+    return g_worker != nullptr;
+}
+
+// The loader has cut every hook off already. The worker ends its loop (or its start) and returns.
+extern "C" __declspec(dllexport) void __cdecl CoreStop() {
+    InterlockedExchange(&g_stop, 1);
+    if (g_worker) {
+        if (WaitForSingleObject(g_worker, 60000) == WAIT_TIMEOUT) LogLine(L"core: worker did not stop in 60 s");
+        CloseHandle(g_worker);
+        g_worker = nullptr;
+    }
 }

@@ -30,6 +30,7 @@
 #include "log.h"
 #include "memory.h"
 #include "nocatch.h"
+#include "coreapi.h"
 #include "roads.h"
 #include "scanner.h"
 #include "speech.h"
@@ -45,7 +46,6 @@ constexpr uintptr_t kTheSidesList = 0xDE77A0;
 constexpr uint32_t kTeamProto = 0x30, kProtoCopies = 0x2C, kProtoNames = 0x244;
 constexpr int kGenericScripts = 32;
 
-uintptr_t g_resume = kEvaluate + 5;
 volatile int g_on = 0;
 // Eased trials (training menu): scripts of data\assist.ini held back the same way, with a switch of
 // their own. g_any is what the stub tests: either switch on.
@@ -266,33 +266,10 @@ int __cdecl Blocked(uint32_t script, uint32_t team) {
     return answer;
 }
 
-// Entry: [esp] = return address, [esp+4] = Script*, [esp+8] = Team*, ecx = ScriptEngine.
-__declspec(naked) void Stub() {
-    __asm {
-        cmp dword ptr [g_any], 0
-        je run
-        pushad
-        mov eax, [esp + 40]
-        push eax
-        mov eax, [esp + 40]
-        push eax
-        call Blocked
-        add esp, 8
-        mov [esp + 28], eax
-        popad
-        test eax, eax
-        je run
-        cmp eax, 2
-        je yes
-        xor eax, eax
-        ret 0xC
-    yes:
-        mov eax, 1
-        ret 0xC
-    run:
-        mov eax, 0x00B80F76
-        jmp dword ptr [g_resume]
-    }
+// What the loader's evaluator stub tests before it calls Blocked.
+void SetAny(int any) {
+    g_any = any;
+    if (CoreHooks()) InterlockedExchange(&CoreHooks()->evaluateAny, any ? 1 : 0);
 }
 
 void Load(const std::wstring& path) {
@@ -376,7 +353,7 @@ void NoCatchInit(const std::wstring& modDir) {
         g_assist = 1;
         LogLine(L"nocatch: eased trials on, remembered from the last game");
     }
-    g_any = g_on || g_assist;
+    SetAny(g_on || g_assist);
 }
 
 void NoCatchAssistToggle() {
@@ -386,7 +363,7 @@ void NoCatchAssistToggle() {
     }
     bool on = !g_assist;
     g_assist = on ? 1 : 0;
-    g_any = g_on || g_assist;
+    SetAny(g_on || g_assist);
     if (on) std::ofstream(g_assistFlagFile, std::ios::binary) << "on\n";
     else DeleteFileW(g_assistFlagFile.c_str());
     std::string map = RoadsMapName(ScannerObjectiveTags());
@@ -408,24 +385,14 @@ void NoCatchAssistToggle() {
 
 void NoCatchInstallHook() {
     if (g_hooked) return;
-    uint8_t code[5];
-    if (!SafeRead(kEvaluate, code, sizeof code) || memcmp(code, kExpected, sizeof code) != 0) {
-        LogLine(L"nocatch: evaluator bytes differ, no hook");
+    if (!CoreApi() || !CoreApi()->hookEvaluate) {
+        LogLine(L"nocatch: the loader has no evaluator hook");
         return;
     }
-    DWORD old = 0;
-    auto at = reinterpret_cast<uint8_t*>(kEvaluate);
-    if (!VirtualProtect(at, 5, PAGE_EXECUTE_READWRITE, &old)) {
-        LogLine(L"nocatch: VirtualProtect failed, no hook");
-        return;
-    }
-    int32_t rel = (int32_t)((uintptr_t)&Stub - (kEvaluate + 5));
-    at[0] = 0xE9;
-    memcpy(at + 1, &rel, 4);
-    VirtualProtect(at, 5, old, &old);
-    FlushInstructionCache(GetCurrentProcess(), at, 5);
+    CoreHooks()->evaluate = Blocked;
     g_hooked = true;
-    LogLine(L"nocatch: hook installed");
+    SetAny(g_on || g_assist);
+    LogLine(L"nocatch: evaluator handler given to the loader");
 }
 
 void NoCatchToggle() {
@@ -435,7 +402,7 @@ void NoCatchToggle() {
     }
     bool on = !g_on;
     g_on = on ? 1 : 0;
-    g_any = g_on || g_assist;
+    SetAny(g_on || g_assist);
     Remember(on);
     std::string map = RoadsMapName(ScannerObjectiveTags());
     auto it = g_byMap.find(map);

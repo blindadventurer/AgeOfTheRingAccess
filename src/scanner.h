@@ -12,8 +12,11 @@
 //   Ctrl+PageDown / Ctrl+PageUp  next / previous category
 //   Home                         repeat the current object with a fresh distance
 //   Shift+Home                   what the current object is for (its build button's tooltip)
-//   End                          status: money and selection; while placing a building,
-//                                its name, cost and what it is for
+//   End / Shift+End              next / previous subcategory of "постройки" or "войска"; while
+//                                placing a building, its name, cost, whether the camera's centre
+//                                takes it (the game's BuildAssistant check) and what it is for
+//   Х (VK_OEM_4)                 money, command points, running countdowns
+//   Ъ (VK_OEM_6)                 what is selected: health, rank, enemies near
 //   Ctrl+Home                    camera and mouse cursor to the current object
 //   . (period, the Russian Ю key)  selects the current object without a click, also what
 //                                stands behind a fortress
@@ -26,8 +29,9 @@
 //                                its guide place nearest to the selected unit. Legs over 80 m
 //                                follow the map's roads (roads.txt) when they are not much
 //                                longer; a stalled straight leg is tried once along the roads.
-// Categories: мои, цели (labels.ini: quest markers, riddle answers), чужие, нейтральные,
-// события (radar events), задания (shown objectives). Shift+PageDown/PageUp: subcategory.
+// Categories: мои, цели ("сейчас": one current step per open objective, then the full lists),
+// чужие, союзники, нейтральные. The radar events ("события") and the objective list ("задания") are
+// still built but no longer paged to (the player, 2026-11-27). Shift+PageDown/PageUp: subcategory.
 // Also speaks the building picked for placement (a build hotkey) with its cost.
 // modDir: rotwk\scripts\AotRAccess, where labels.ini names map objects by template.
 void ScannerInit(HWND gameWindow, const std::wstring& modDir);
@@ -37,6 +41,9 @@ void ScannerKeys(bool gameFocused);
 void ScannerDump(FILE* f);
 // Faction of the local player ("Mirkwood": player+0x58, same word as PlayerTemplate Side); empty outside a game.
 std::string ScannerLocalFaction();
+// Seconds until the object's special power (SpecialPower name of its command button) is ready:
+// 0 ready, -1 paused or disabled by the game, -2 the object has no such power.
+int ScannerPowerReadyIn(uint32_t obj, const std::string& power);
 
 // Test aids: Ctrl+Shift+F11 writes a numbered mark with the mission state into the log;
 // Ctrl+Shift+F10 twice within 3 s skips the mission as won.
@@ -48,6 +55,10 @@ std::vector<uint32_t> ScannerSelection();  // selected objects (TheInGameUI sele
 void ScannerSelectionHeard();
 std::vector<std::string> ScannerObjectiveTags();  // the mission's objective tags, in map.ini order
 std::wstring ScannerNameOf(uint32_t obj);
+// A side script of the running map by its name (upper case), from the game's own script table; 0 when none.
+uint32_t ScannerScriptNamed(const std::string& upperName);
+// Whether that script was seen active in this battle (the scanner reads every script's active byte 5 times a second).
+bool ScannerScriptSeenOn(const std::string& upperName);
 std::string ScannerTemplateName(uint32_t obj);
 std::string ScannerCommandSetName(uint32_t obj);  // the template's CommandSet (template +0x70)
 // First object of the local player whose template name contains part ("SpellBook").

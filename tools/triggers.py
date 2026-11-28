@@ -120,6 +120,7 @@ class Mission:
         raw, pos, names = mapfile.load(mpath)
         self.scripts = list(mapfile.scripts(raw, pos, names))
         self.wps = mapfile.waypoints(raw, pos, names)
+        self.path_points = mapfile.waypoint_paths(raw, pos, names)  # label -> every point it reaches
         self.polys = {t: pts for t, _, pts in mapfile.triggers(raw, pos, names)}
         self.named, self.paths = {}, []
         self.team_owner = mapfile.teams(raw, pos, names)
@@ -326,7 +327,8 @@ class Mission:
                             'kind': 'kill', 'what': team, 'side': 'enemy', 'x': 0, 'y': 0})
             # Inverted conditions ("NOT INSIDE_GARRISON", "NOT attacking") are guards, not acts of the
             # player: the reader missed the flag until 2026-11-08 and read them as goals.
-            for (name, strings, args), inverted in zip(s['conditions'], s.get('not', [False] * len(s['conditions']))):
+            clauses = s.get('clause', [0] * len(s['conditions']))
+            for ci, ((name, strings, args), inverted) in enumerate(zip(s['conditions'], s.get('not', [False] * len(s['conditions'])))):
                 if inverted:
                     if name not in INVERSE:
                         continue
@@ -334,7 +336,9 @@ class Mission:
                 area = next((a[3] for a in args if a[3] in self.polys), '')
                 unit, team = arg(args, A_UNIT), arg(args, A_TEAM)
                 player = arg(args, A_PLAYER)
-                base = {'cond': name, 'depth': d, 'via': s['name'], 'bad': bad, 'who': unit or team or player}
+                # clause: the OR clause of the condition; conditions of one clause must all hold (AND).
+                base = {'cond': name, 'depth': d, 'via': s['name'], 'bad': bad, 'who': unit or team or player,
+                        'clause': clauses[ci] if ci < len(clauses) else 0}
                 crate = self.pickup(args)
                 if crate:
                     base.update(kind='crate', what=crate, side='player', x=0, y=0)

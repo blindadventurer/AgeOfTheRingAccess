@@ -29,7 +29,8 @@ int ListSelection(uintptr_t listWin);
 // Selects a row through the game's list code, on the game thread. False when it did not run.
 bool SelectListRow(uintptr_t listWin, int row);
 // Presses a push button window the way a click does, on the game thread. False when it did not run.
-bool PressButtonWindow(uintptr_t win);
+// right: GBM_SELECTED_RIGHT 0x4009, what a right click on the button sends (0x7298A3, Ghidra 2026-11-25).
+bool PressButtonWindow(uintptr_t win, bool right = false);
 // What a window shows, or its tooltip.
 std::wstring WindowText(uintptr_t win, bool tooltip);
 // The rows of a combo box's drop-down, open or closed, and the drop-down's list window.

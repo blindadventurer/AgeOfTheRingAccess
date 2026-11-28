@@ -1,0 +1,23 @@
+# make_naval.py: map|ports|capture flags|ships and boats|templates
+map wor belfalas|4|9|0|4 ShipWright
+map wor cair andros|1|4|0|GondorWoodDock
+map wor cape of forlond|2|4|0|2 ShipWright
+map wor dol amroth|12|6|0|7 GondorStoneDock, 5 ShipWright
+map wor dorwinion|5|4|0|5 GondorStoneDock
+map wor esgaroth|7|10|0|7 ShipWright
+map wor forlindon|3|5|0|3 ShipWright
+map wor framsburg|5|6|0|5 GondorWoodDock
+map wor grey havens|4|5|0|GBGHShipYard, 3 ShipWright
+map wor harad coast|3|4|0|3 ShipWright
+map wor harlindon|3|5|0|3 ShipWright
+map wor harlond|3|1|0|3 GondorStoneDock
+map wor ice bay of forochel|2|5|0|2 ShipWright
+map wor maros|4|7|0|4 ShipWright
+map wor nafarat delta|4|6|0|4 ShipWright
+map wor osgiliath|13|15|0|13 ShipWright
+map wor pelargir|22|10|0|17 GondorStoneDock, 5 ShipWright
+map wor sea of nurnen|4|8|0|4 ShipWright
+map wor the angle|1|2|0|GondorWoodDock
+map wor tolfalas|5|10|0|5 ShipWright
+map wor umbar|9|16|0|9 ShipWright
+map wor white pillar|2|3|0|2 ShipWright

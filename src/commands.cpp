@@ -11,6 +11,8 @@
 #include "commands.h"
 #include "culvert.h"
 #include "gatehold.h"
+#include "hints.h"
+#include "combat.h"
 #include "gadgets.h"
 #include "game.h"
 #include "gamethread.h"
@@ -117,6 +119,21 @@ uint32_t Caster() {
     if (g_group != 1) return g_owner;
     std::vector<uint32_t> sel = ScannerSelection();
     return sel.empty() ? 0 : sel[0];
+}
+
+std::wstring SecondsWords(int n) {
+    int m10 = n % 10, m100 = n % 100;
+    const wchar_t* w = (m10 == 1 && m100 != 11) ? L"секунду"
+                       : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? L"секунды" : L"секунд";
+    return std::to_wstring(n) + L" " + w;
+}
+
+// The game's own timer of a special power button (scanner.cpp ScannerPowerReadyIn): "перезарядка,
+// ещё 23 секунды", or empty when the power is ready, paused or not found on the caster.
+std::wstring RechargeWords(const Item& it) {
+    if (!it.info || it.info->specialPower.empty()) return L"";
+    int s = ScannerPowerReadyIn(Caster(), it.info->specialPower);
+    return s > 0 ? L"перезарядка, ещё " + SecondsWords(s) : L"";
 }
 
 // Extinguisher feedback and research (player 2026-11-15: two fires of Grey Company's field 3 stayed
@@ -562,7 +579,10 @@ std::wstring Words(const Item& it) {
     if (b.autoAbility) w += L", автокаст";
     // The game's own window state: a power on cooldown is disabled too (Legolas's Twin Arrows, status
     // A2260480 without ENABLED 0x08 while the rest read 22260488, log 2026-11-14 23:25:10).
-    if (b.command != "POP_VISIBLE_COMMAND_RANGE" && !b.Has("NONPRESSABLE") && Unavailable(it)) w += L", сейчас недоступно";
+    if (b.command != "POP_VISIBLE_COMMAND_RANGE" && !b.Has("NONPRESSABLE") && Unavailable(it)) {
+        std::wstring r = RechargeWords(it);
+        w += r.empty() ? L", сейчас недоступно" : L", " + r;
+    }
     return w;
 }
 
@@ -983,7 +1003,8 @@ void AutoApply(const Item& it) {
             // Nothing waits for a target: no click, it would select or order something else.
             LogLine(L"commands: quick cast " + Widen(it.button.c_str()) + L": the game waits for no target");
             g_aiming = false;
-            Speak(it.label + L": игра не ждёт цель. Возможно, умение ещё перезаряжается", true);
+            std::wstring recharge = RechargeWords(it);
+            Speak(it.label + (recharge.empty() ? L": игра не ждёт цель. Возможно, умение ещё перезаряжается" : L": " + recharge), true);
             return;
         }
         // Not a plain special power: the click at the target, as End does.
@@ -1089,6 +1110,11 @@ void Activate(bool quick = false) {
         // research this equipment"; the player heard only "maybe recharging", 2026-11-20 23:55-00:08).
         std::wstring lacks = CommandButtonLacks(b);
         LogLine(L"commands: unavailable " + Widen(it.button.c_str()) + (lacks.empty() ? L"" : L", lacks: " + lacks));
+        std::wstring recharge = RechargeWords(it);
+        if (!recharge.empty()) {
+            Speak(alone + it.label + L": " + recharge, true);
+            return;
+        }
         Speak(alone + L"Сейчас недоступно: " + it.label + (lacks.empty() ? L". Возможно, перезаряжается" : L". Игра пишет: " + lacks),
               true);
         return;
@@ -1104,8 +1130,17 @@ void Activate(bool quick = false) {
         LogLine(L"commands: letter " + std::wstring(1, it.hotkey) + L" shared, pressed by window " + Widen(it.button.c_str()) +
                 (pressed ? L"" : L" FAILED"));
     } else if (g_rangeStart < 0 && it.hotkey) {
-        PressLetter(it.hotkey);
-        pressed = true;
+        // The button's own window first: GBM_SELECTED 0x4008 to its owner is exactly what a left click
+        // on the button sends (gadget input 0x7298A3, Ghidra 2026-11-25), whatever the keyboard layout
+        // or the focus. The letter stays for a button no shown window holds.
+        uint32_t status = 0;
+        uint32_t win = WindowOf(it.button, status);
+        if (win && !(status & WIN_HIDDEN)) pressed = PressWindow(it);
+        if (!pressed) {
+            PressLetter(it.hotkey);
+            pressed = true;
+            LogLine(L"commands: no shown window, pressed letter " + std::wstring(1, it.hotkey) + L" for " + Widen(it.button.c_str()));
+        }
     } else if (b.command == "SPELL_BOOK") {
         // HYPOTHESIS: spell book slot N is the palantir's SpellBookUI.SpellN button.
         pressed = MenuClickHud("SpellBookUI.Spell" + std::to_string(it.slot) + ".", false);
@@ -1265,16 +1300,28 @@ void AutoLeverTick(bool gameFocused) {
     }
 }
 
-// HYPOTHESIS: ring button CommandButtons.N holds slot N+1 (Tauriel's abilities are slots 1-6).
+// Autocast: the button's own window gets GBM_SELECTED_RIGHT (0x4009), what a right click on it sends
+// (gadget input 0x7298A3). Command window N holds set slot N+1 (PROVEN 2026-11-25: Treebeard's
+// RohanTreeBeardCommandSetX slot 12 Command_SpecialAbilityEntGrabRock in window 11, log 2026-11-24
+// 23:46:20). The palantir's CommandButtons.N click stays as the fallback.
 void ToggleAutocast() {
     if (g_items.empty()) return;
     const Item& it = g_items[g_index];
     if (!it.info->autoAbility) { Speak(it.label + L": автокаста нет", true); return; }
-    bool ok = MenuClickHud("CommandButtons." + std::to_string(it.slot - 1) + ".", true);
+    uint32_t status = 0, win = WindowOf(it.button, status);
+    bool ok = win && PressButtonWindow(win, true);
+    LogLine(L"commands: autocast " + Widen(it.button.c_str()) + (ok ? L" by window" : L" by palantir click"));
+    if (!ok) ok = MenuClickHud("CommandButtons." + std::to_string(it.slot - 1) + ".", true);
     Speak(ok ? L"Автокаст переключён: " + it.label : L"Кнопка на палантире не найдена", true);
 }
 
 }  // namespace
+
+uint32_t CommandsButtonPointer(const char* name) {
+    uint32_t status = 0, win = WindowOf(name, status);
+    uint32_t data = win ? U32(win + 0x2C) : 0;
+    return Ptr(data) ? U32(data + 0x14) : 0;
+}
 
 bool CommandsActive() { return g_active || TrainingActive(); }
 
@@ -1284,6 +1331,7 @@ void CommandsKeys(bool gameFocused) {
     AutoLeverTick(gameFocused);
     CulvertGuardTick();
     GateHoldTick();
+    if (MenuInBattle()) HintsTimersTick(), CombatTick();
     if (TrainingActive()) return;
     static const int keys[] = {VK_OEM_7, VK_NEXT, VK_PRIOR, VK_HOME, VK_END};
     if (!gameFocused || !MenuInBattle()) {
@@ -1306,9 +1354,10 @@ void CommandsKeys(bool gameFocused) {
     bool next = Pressed(VK_NEXT), prev = Pressed(VK_PRIOR), home = Pressed(VK_HOME), end = Pressed(VK_END);
     if (g_aiming) {
         if (toggle) {
-            // The game waits for a target: a right click cancels it (HYPOTHESIS, as in Zero Hour).
+            // The game waits for a target: its own setGUICommand(0) ends the aim mode (gamethread.cpp
+            // CancelPendingCommand); a right click only when that call could not run.
             g_aiming = false;
-            if (GetTickCount() - g_aimStart < 60000) {
+            if (GetTickCount() - g_aimStart < 60000 && !CancelPendingCommand()) {
                 POINT pt;
                 GetCursorPos(&pt);
                 INPUT in[2] = {};

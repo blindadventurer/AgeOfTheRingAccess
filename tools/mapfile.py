@@ -271,6 +271,16 @@ def scripts(raw, pos, names):
         # 'not' and 'clause' run beside 'conditions': inverted or not, and which OrCondition (the
         # clauses are ORed, the conditions inside one ANDed).
         s = {'name': name, 'group': group, 'conditions': [], 'not': [], 'clause': [], 'actions': [], 'false': []}
+        # After the name, three comment strings, then the isActive and isOneShot bytes (Osgiliath's
+        # sewer gates, proven 2026-11-20).
+        p = start + 2 + n
+        try:
+            for _ in range(3):
+                k, = struct.unpack_from('<H', raw, p)
+                p += 2 + k
+            s['active'], s['once'] = raw[p] != 0, raw[p + 1] != 0
+        except (struct.error, IndexError):
+            s['active'], s['once'] = True, False
         for cid, ver, cs, ce in _children(raw, start + 2 + n, end, {i_or, i_act, i_false}):
             if cid == i_or:
                 clause = len(set(s['clause']))
@@ -321,6 +331,41 @@ def waypoints(raw, pos, names):
         nm = props.get('waypointName')
         if nm:
             out[nm] = (x, y)
+    return out
+
+
+def waypoint_paths(raw, pos, names):
+    """Every point a labelled waypoint path reaches: {label: [(x, y), ...]}. Waypoint objects carry
+    waypointID; the WaypointsList chunk (v1: u32 count, count x (u32 from, u32 to)) links them, and a
+    path's label sits on its waypoints' waypointPathLabel1..3 (often only the first ones)."""
+    by_id, labels = {}, {}
+    for tmpl, props, (x, y, z) in objects(raw, pos, names):
+        wid = props.get('waypointID')
+        if wid is None:
+            continue
+        by_id[wid] = (x, y)
+        for k in ('waypointPathLabel1', 'waypointPathLabel2', 'waypointPathLabel3'):
+            if props.get(k):
+                labels.setdefault(props[k], []).append(wid)
+    links = {}
+    for name, ver, start, end, _ in walk(raw, pos, names):
+        if name != 'WaypointsList':
+            continue
+        r = Reader(raw, start, end, names)
+        count = r.u32()
+        for _ in range(min(count, 100000)):
+            a, b = r.u32(), r.u32()
+            links.setdefault(a, []).append(b)
+    out = {}
+    for label, starts in labels.items():
+        seen, todo = set(), list(starts)
+        while todo:
+            w = todo.pop()
+            if w in seen or w not in by_id:
+                continue
+            seen.add(w)
+            todo += links.get(w, [])
+        out[label] = [by_id[w] for w in seen]
     return out
 
 

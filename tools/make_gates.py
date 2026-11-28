@@ -69,6 +69,42 @@ HAND = {
     # Lothlorien's goblin caves: the walk back names "Force North", unproven; the mission was won without
     # a word here (2026-11-07), so none is given (empty words: "откроется по ходу миссии").
     'Gob Cave 01': '', 'Gob Cave 02': '', 'Gob Cave 03': '', 'Gob Cave 04': '', 'Gob Cave 05': '',
+    # map good pelargir (read 2026-11-27 night): the walk back named "Winch" for every wall. Opened by
+    # "Beach - Start" (after the burning tower), "Pelargir - Stealth - Start" (lighthouse taken),
+    # "... - Setup Landing" (Aragorn in the city), "... - Bridge Passable" (bridge lever), firepots,
+    # "Cinematic - Angbor - Start" (main gate), the barricade ship at 3 %, the Haven scenes.
+    'Area - Intro - Impassable': 'разбить корсаров у горящей башни',
+    'Area - Beach - Impassible Left': 'откроется, когда Арагорн откроет главные ворота города',
+    'Area - Lighthouse - Impassible': 'захватить маяк Арагорном',
+    'Area - Pelargir - Bridge 01 Ship Approach': 'высадить Арагорна с лодки в городе',
+    'Area - Pelargir - Gate Main Impassible': 'взорвать Арагорном склад горшков с огнём',
+    'Area - Pelargir - Impassible Barrier 01': 'откроется, когда Арагорн откроет главные ворота города',
+    'Area - Pelargir - Impassible Bridge 01 A': 'опустить мост рычагом у моста, Арагорном',
+    'Area - Pelargir - Impassible Bridge 01 B': 'опустить мост рычагом у моста, Арагорном',
+    'Area - Pelargir - Outer': 'опустить мост рычагом у моста, Арагорном',
+    'Area - Pelargir - Reinforcement Landing': 'опустить мост рычагом у моста, Арагорном',
+    'Area - Pelargir - Inner Barricade': 'разбить корабль-заграждение',
+    'Area - Pelargir - Haven': 'откроется после морского боя у цитадели',
+    'Area - Pelargir - Haven Aproach': 'откроется после морского боя у цитадели',
+    'Area - Pelargir - Haven Arena': 'откроется после морского боя у цитадели',
+    'Area - Pelargir - Haven Arena Impassible': 'откроется после морского боя у цитадели',
+    'Area - Pelargir - Haven Landing': 'откроется после морского боя у цитадели',
+}
+# Where to go for those walls, read by hand with them (empty: nothing to walk to, the story opens it).
+HAND_GO = {
+    'Area - Intro - Impassable': [(1143, 1255)],
+    'Area - Beach - Impassible Left': [],
+    'Area - Lighthouse - Impassible': [(4801, 1073)],
+    'Area - Pelargir - Bridge 01 Ship Approach': [(4080, 2120)],
+    'Area - Pelargir - Gate Main Impassible': [(1702, 3967)],
+    'Area - Pelargir - Impassible Barrier 01': [(1639, 2399)],
+    'Area - Pelargir - Impassible Bridge 01 A': [(3342, 2360)],
+    'Area - Pelargir - Impassible Bridge 01 B': [(3342, 2360)],
+    'Area - Pelargir - Outer': [(3342, 2360)],
+    'Area - Pelargir - Reinforcement Landing': [(3342, 2360)],
+    'Area - Pelargir - Inner Barricade': [(3123, 3698)],
+    'Area - Pelargir - Haven': [], 'Area - Pelargir - Haven Aproach': [], 'Area - Pelargir - Haven Arena': [],
+    'Area - Pelargir - Haven Arena Impassible': [], 'Area - Pelargir - Haven Landing': [],
 }
 
 SKIP = re.compile(r'debug|\bfail\b|\breset\b|\btest\b', re.I)
@@ -237,7 +273,16 @@ class Map:
         for words, d, pts in self.counter_acts(chain) + self.lever_acts(chain) + self.health_acts(chain):
             if best is None or d < best[1]:
                 best = (words, d, [p for p in pts if p[0] >= 0 and p[1] >= 0])
-        for n in sorted(m.needs(chain), key=lambda v: v['depth']):
+        needs = m.needs(chain)
+        # Every hero one script waits for in the same area: Lighting the Beacons' Great Hall waits for
+        # Gandalf and Pippin both (NAMED_INSIDE_AREA twice); naming only the first sent Gandalf alone.
+        heroes = {}
+        for n in needs:
+            if n['kind'] == 'reach' and n.get('side') == 'player' and n['who'] and n['who'] != m.me and                     not n['who'].startswith(('<', 'Plyr')) and '/' not in n['who']:
+                lst = heroes.setdefault((n['via'], n['what'], n.get('clause', 0)), [])
+                if n['who'] not in lst:
+                    lst.append(n['who'])
+        for n in sorted(needs, key=lambda v: v['depth']):
             # "Dead" in a script's name marks a loss check, unless what died is the enemy: Pelennor's
             # "Pelennor - Siege - Dead Catapults" (TEAM_DESTROYED Siege - Catapults) is the goal.
             if n['depth'] > 8 or (n['bad'] and not (n['kind'] in ('kill', 'destroy') and n.get('side') != 'player')):
@@ -265,8 +310,8 @@ class Map:
                     words = f"привести {what} в зону «{G.spoken(n['what'])}»"
                     pts = [(n['x'], n['y'])]
             elif k == 'reach' and side == 'player':
-                who = n['who'] if n['who'] and n['who'] != m.me and not n['who'].startswith(('<', 'Plyr')) and '/' not in n['who'] else ''
-                words = f"дойти до места «{G.spoken(n['what'])}»" + (f' (герой {who})' if who else '')
+                who = heroes.get((n['via'], n['what'], n.get('clause', 0)), [])
+                words = f"дойти до места «{G.spoken(n['what'])}»" +                     (f' (герой {who[0]})' if len(who) == 1 else (' (все герои вместе)' if len(who) > 3 else f" (вместе герои {', '.join(who[:-1])} и {who[-1]})") if who else '')
                 pts = [(n['x'], n['y'])]
             elif k == 'destroy' and side != 'player':
                 words = 'уничтожить: ' + G.spoken(n['what'])
@@ -463,7 +508,7 @@ def main():
             cands.sort(key=lambda c: c[:4])
             chosen = cands[0][5]
             words = HAND[area] if area in HAND else (chosen[0] if chosen else '')
-            go = chosen[2] if chosen else []
+            go = HAND_GO[area] if area in HAND_GO else (chosen[2] if chosen else [])
             xs, ys = [p[0] for p in pts], [p[1] for p in pts]
             total['known'] += bool(words)
             total['with place'] += bool(go)

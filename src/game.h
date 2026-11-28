@@ -32,7 +32,8 @@ int ReadButtonList(BilEntry* out, int maxCount);
 // Zero Hour window system (combo boxes, list boxes, sliders inside APT screens).
 // TheWindowManager: the global most used for vtable calls +0xE8 (winSendSystemMsg,
 // 32 sites) and +0x7C (winCreateFromScript, e.g. 0x6C35F0 with "Menus/MessageBox.wnd").
-// GameWindow offsets follow Open-BFME-2's BFME2 1.06 notes: HYPOTHESIS until a dump confirms.
+// GameWindow offsets follow Open-BFME-2's BFME2 1.06 notes. PROVEN in use (2026-11-25 audit): status,
+// text and tooltip read right in every command research block and message box of the logs.
 constexpr uintptr_t kTheWindowManager = 0xDE495C;
 constexpr uint32_t kWmWindowList = 0x0C;
 constexpr uint32_t kWinStatus = 0x08, kWinRegion = 0x14, kWinStyle = 0x3C;

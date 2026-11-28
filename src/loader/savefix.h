@@ -2,4 +2,4 @@
 // game: its formation class differs from the main one. This hook lets the load read past that data.
 #pragma once
 
-void SaveFixInstallHook();  // on the game thread: no load can be mid-run
+bool SaveFixInstallHook();  // on the game thread: no load can be mid-run

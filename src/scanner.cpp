@@ -25,6 +25,7 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <tuple>
 #include <set>
 #include <sstream>
 #include <string>
@@ -32,6 +33,8 @@
 #include "game.h"
 #include "gamethread.h"
 #include "hints.h"
+#include "objtrace.h"
+#include "combat.h"
 #include "log.h"
 #include "memory.h"
 #include "menu.h"
@@ -40,6 +43,7 @@
 #include "commands.h"
 #include "roads.h"
 #include "scanner.h"
+#include "devserver.h"
 #include "speech.h"
 #include "wotr.h"
 #include "strings.h"
@@ -69,6 +73,16 @@ const wchar_t* kCategoryNames[kCategories] = {L"мои", L"цели", L"чужи
 enum Kind { kAll, kHeroes, kUnits, kBuildings, kKinds };
 const wchar_t* kKindNames[kKinds] = {L"все", L"герои", L"войска", L"постройки"};
 bool HasKinds(int cat) { return cat == kMine || cat == kOthers || cat == kAllies || cat == kNeutral; }
+// End pages these inside "постройки" and "войска" (the player's wish 2026-11-27), from the
+// template's KindOf: 0 is "все".
+enum BuildingSub { kBSAll, kBSEconomy, kBSProduction, kBSDefence, kBSOther, kBSCount };
+const wchar_t* kBuildingSubNames[kBSCount] = {L"все", L"добыча", L"войска", L"оборона", L"прочие"};
+enum UnitSub { kUSAll, kUSInfantry, kUSPikes, kUSArchers, kUSCavalry, kUSSiege, kUSMonsters, kUSCount };
+const wchar_t* kUnitSubNames[kUSCount] = {L"все", L"пехота", L"копейщики", L"лучники", L"конница", L"осадные", L"чудовища"};
+int SubCount(int kind) { return kind == kBuildings ? kBSCount : kind == kUnits ? kUSCount : 1; }
+const wchar_t* SubName(int kind, int sub) {
+    return kind == kBuildings ? kBuildingSubNames[sub] : kind == kUnits ? kUnitSubNames[sub] : L"все";
+}
 
 // Ids: objects use their game id; events and objectives get ids in their own ranges.
 constexpr uint32_t kEventId = 0x80000000u, kObjectiveId = 0xC0000000u;
@@ -79,6 +93,10 @@ struct Entry {
     std::wstring name;
     const char* nameSource = "";
     int category = 0, kind = kUnits, soldiers = 0;
+    int sub = 0;         // BuildingSub or UnitSub of its kind
+    bool decor = false;  // a building that does nothing (no SCORE, no command set, no weapon): left out of other sides' lists
+    bool flag = false;   // a CaptureFlag (KindOf CAPTUREFLAG): standing units by it capture the building linked to it
+    bool linked = false; // KindOf LINKED_TO_FLAG (ShipWright, Inn, Outpost, Signal Fire...): taken by its flag, an attack only breaks it
     float x = 0, y = 0, z = 0;
     bool keep = false, foundation = false, placed = true;  // placed: has a map position
     bool autoWalk = false;  // labels.ini "| auto"
@@ -90,8 +108,10 @@ struct Entry {
     bool ping = false;     // event of type 0: a mission's script marked this point on the radar
     bool blocked = false;  // a target a way the mission keeps shut cuts off (gates.txt): no route goes there
     bool gateStep = false; // "сначала: ...": the place to go so that such a way opens (gates.txt "go")
+    bool live = false;     // "сейчас": the step is the place the game's tracer waits for now (objtrace)
     uint32_t order = 0;  // events: creation frame (newest first); objectives: list index
     std::string group;   // targets: the open objective it serves (upper-case tag), else empty
+    std::string objective;  // "сейчас" (#C) entries: the objective's tag (group is "#C" there)
     const char* shelf = "";  // targets: the subcategory for things of no objective
 };
 
@@ -258,6 +278,11 @@ struct GuidePlace {
     // of the place (Grey Company's travel circles wait off the map until a script brings them in, and
     // are deleted once their region is done).
     std::string whileTmpl;
+    // "lead = words | x y | script": where to go first when the game's path check says the next place
+    // cannot be walked to (tools\make_guides.py carry_leads: a door its script opens, a scene that
+    // walks the heroes in). Not listed; the route and Ctrl+End use it only on a "no path".
+    float forX = 0, forY = 0;  // the place it leads to (the next "place" line)
+    bool forSet = false;
 };
 // "mark = x y | words": a game's light at that point belongs to a later stage. It leaves the top of
 // "цели" for the story shelf under these words (Lothlorien: Galadriel's light shines from the first
@@ -281,11 +306,15 @@ struct GuideName {
     std::string tmpl;
     float x = 0, y = 0;
     std::wstring words;
+    // "skip = Template | x y": that one is left out of the lists (Rath Dinen's "Weed 10", which no script counts,
+    // was the nearest moss and so the "сейчас" step, 2026-11-27 19:18).
+    bool skip = false;
 };
 struct Guide {
     std::wstring say;
     std::vector<GuideName> names;
     std::vector<GuidePlace> places;
+    std::vector<GuidePlace> leads;  // "lead =": see GuidePlace::forX
     std::string after;     // [HINT:...] guides: also active once this objective is done
     std::string path;      // hand-written (guides.ini): walked at once
     std::string autoPath;  // found by tools\make_guides.py: walked when move orders stall
@@ -365,7 +394,7 @@ void LoadGuides(const std::wstring& path, bool onlyNew) {
             if (bar == std::string::npos || sscanf_s(val.c_str(), "%f %f", &gm.x, &gm.y) != 2) continue;
             gm.words = Widen(trim(val.substr(bar + 1)).c_str());
             cur->marks.push_back(gm);
-        } else if (key == "place" || key == "visit" || key == "step") {
+        } else if (key == "place" || key == "visit" || key == "step" || key == "lead") {
             size_t bar = val.find('|');
             if (bar == std::string::npos) continue;
             GuidePlace gp;
@@ -397,7 +426,15 @@ void LoadGuides(const std::wstring& path, bool onlyNew) {
             // A step with a script is done when the script fires, not when a unit stands there: the
             // Barrows lever stands 9 m from its tomb, so the fight at the tomb would have passed it.
             if (gp.step && !gp.scripts.empty()) gp.visit = false;
-            if (sscanf_s(val.c_str() + bar + 1, "%f %f", &gp.x, &gp.y) == 2) { cur->places.push_back(gp); ++places; }
+            if (sscanf_s(val.c_str() + bar + 1, "%f %f", &gp.x, &gp.y) != 2) continue;
+            if (key == "lead") {
+                cur->leads.push_back(gp);
+                continue;
+            }
+            for (GuidePlace& l : cur->leads)
+                if (!l.forSet) l.forX = gp.x, l.forY = gp.y, l.forSet = true;
+            cur->places.push_back(gp);
+            ++places;
         } else if (key == "object" || key == "attack" || key == "hide") {
             size_t bar = val.find('|');
             GuideObject go;
@@ -415,12 +452,15 @@ void LoadGuides(const std::wstring& path, bool onlyNew) {
                 }
             }
             cur->objects.push_back(go);
-        } else if (key == "name") {
+        } else if (key == "name" || key == "skip") {
             size_t bar = val.find('|'), bar2 = bar == std::string::npos ? bar : val.find('|', bar + 1);
             GuideName gn;
-            if (bar2 == std::string::npos || sscanf_s(val.c_str() + bar + 1, "%f %f", &gn.x, &gn.y) != 2) continue;
+            gn.skip = key == "skip";
+            if (bar == std::string::npos || (!gn.skip && bar2 == std::string::npos) ||
+                sscanf_s(val.c_str() + bar + 1, "%f %f", &gn.x, &gn.y) != 2)
+                continue;
             gn.tmpl = UpperA(trim(val.substr(0, bar)));
-            gn.words = Widen(trim(val.substr(bar2 + 1)).c_str());
+            if (!gn.skip) gn.words = Widen(trim(val.substr(bar2 + 1)).c_str());
             cur->names.push_back(gn);
         } else if (key == "winch") {
             size_t bar = val.find('|');
@@ -536,6 +576,15 @@ void ReadScriptTable() {
             }
             twice += g_scriptTable.count(UpperA(name)) ? 1 : 0;
             g_scriptTable[UpperA(name)] = value + 4;
+            // Some map scripts end in a space ("PS Cirith - Straggler ", "Scouts - Reached Anborn "); the
+            // guides trim their names, so 22 places of Cirith Ungol, the Fords, Ithilien and the Scouring
+            // never left the lists (audit 2026-11-27 night). The trimmed name finds it too; the tracer
+            // keeps the exact one (objscripts.txt holds the space).
+            size_t keep = name.find_last_not_of(' ');
+            if (keep != std::string::npos && keep + 1 < name.size()) {
+                std::string trimmed = UpperA(name.substr(0, keep + 1));
+                if (!g_scriptTable.count(trimmed)) g_scriptTable[trimmed] = value + 4;
+            }
             if (on) ++active, g_scriptSeenOn.insert(value + 4);
         }
     }
@@ -543,6 +592,19 @@ void ReadScriptTable() {
     swprintf_s(b, L"scripts: %d sides, %zu scripts, %d active; %d entries: %d no value, %d unread, %d no name, %d names twice",
                count, g_scriptTable.size(), active, entries, noValue, unread, noName, twice);
     LogLine(b + sample);
+}
+
+// Every script of the table seen active, read in the background (ScannerTick, 5 times a second; memory
+// reads only, no game-thread job). Audit 3, 2026-11-27: "seen on" was filled only when a place or a lead
+// was looked at, and the tracer's only on a key press, so a script the story enabled and fired between
+// two presses (a door's, a cinematic's end) never read as fired: its lead stayed "live" and the tracer
+// walked back into its conditions.
+void SweepScriptsSeenOn() {
+    if (!g_scriptTableRead || ScriptTablesStamp() != g_scriptStamp) ReadScriptTable();
+    for (const auto& kv : g_scriptTable) {
+        uint8_t on = 0;
+        if (SafeRead(kv.second + 0x40, &on, 1) && on) g_scriptSeenOn.insert(kv.second);
+    }
 }
 
 // False only when every known script of the place was seen active in this battle and is off now.
@@ -557,7 +619,10 @@ bool AnyScriptLive(const std::vector<std::string>& names) {
         uint8_t on = 0;
         if (!SafeRead(it->second + 0x40, &on, 1)) return true;
         if (on) { g_scriptSeenOn.insert(it->second); return true; }
-        if (!g_scriptSeenOn.count(it->second)) return true;  // not enabled yet, or fired before we looked
+        // Not enabled yet, or fired before we looked; a script active from the map's start and one-shot
+        // (objscripts.txt "| once") that is off has fired. Audit 3, 2026-11-27: "Speech, Fountain Guard1" came
+        // back into "сейчас" after a hot reload, though Pippin had heard it at 17:32.
+        if (!g_scriptSeenOn.count(it->second) && !ObjTraceIsOnce(n)) return true;
     }
     if (known) {
         static std::set<std::string> said;
@@ -711,7 +776,20 @@ int ShroudAt(const ShroudMap& m, float x, float y) {
 void LogFilterDiagnostics();
 void MarkShutWays(Scan& s, const std::vector<Objective>& objectives);
 
-Scan RunScan() {
+void AddCurrentSteps(Scan& s, const std::vector<Objective>& objectives);
+bool HasLeadNear(float x, float y);
+int PlaceReachable(const Scan& s, float x, float y);
+uint32_t PathUnit(const Scan& s);
+void PrefetchReachable(const Scan& s, const std::vector<std::pair<float, float>>& points);
+const GuidePlace* LeadFor(uint32_t unit, float x, float y, float z);
+std::vector<uint32_t> Selection();
+
+// steps: also mark the shut ways and build "сейчас" (MarkShutWays, AddCurrentSteps). Only the lists the
+// player browses need them; they ask the game's path check and the tracer (game-thread jobs). Audit
+// 2026-11-27 night: every background scan (health once a second, markers and pick-ups twice, the
+// culvert guard, tactics) built them, so the scan took 50-70 ms instead of 22 in Lighting the Beacons
+// and the idle game logged a path check every second.
+Scan RunScan(bool steps = false) {
     LARGE_INTEGER t0, t1, fq;
     QueryPerformanceCounter(&t0);
     Scan s;
@@ -892,6 +970,32 @@ Scan RunScan() {
         // Osgiliath's sewers, Pelargir, Cirith Ungol: the winch's own name is "Winch".
         if (upper == "AOTROSGILIATHSECRETDOOR" && s.local && e.owner == s.local) { e.name = L"лебёдка шлюза"; e.nameSource = "winch"; }
         e.kind = info->Has("STRUCTURE") || lever ? kBuildings : hero ? kHeroes : kUnits;
+        if (e.kind == kBuildings) {
+            e.sub = info->Has("FS_CASH_PRODUCER") || info->Has("ECONOMY_STRUCTURE") || info->resourceRadius > 0 ? kBSEconomy
+                    : info->Has("FS_FACTORY") || info->Has("COMMANDCENTER") || info->Has("DOZER_FACTORY")    ? kBSProduction
+                    : info->Has("FS_BASE_DEFENSE") || info->Has("DEFENSIVE_WALL") || info->Has("WALL_HUB") ||
+                              info->Has("CAN_ATTACK") || upper.find("GATE") != std::string::npos || upper.find("WALL") != std::string::npos
+                        ? kBSDefence
+                        : kBSOther;
+            // Gundabad, 2026-11-27: "чужие" held 315 entries, mostly scaffolding, fences and tents of
+            // the map's decoration (KindOf STRUCTURE SELECTABLE, no SCORE, no command set).
+            // A capture flag (CaptureFlag, GoodCampaignCaptureFlag: IMMOBILE CAPTURABLE STRUCTURE SELECTABLE
+            // UNATTACKABLE CAPTUREFLAG, object\neutral\captureflag.ini) and the buildings it hands over
+            // (KindOf LINKED_TO_FLAG, e.g. ShipWright) looked like decoration here and the flag was never
+            // listed (player 2026-11-28: docks could only be destroyed, not taken).
+            e.flag = info->Has("CAPTUREFLAG");
+            e.linked = info->Has("LINKED_TO_FLAG");
+            if (e.flag) { e.name = L"флаг захвата"; e.nameSource = "flag"; }
+            e.decor = !e.flag && !e.linked && !lever && !rubble && !info->Has("SCORE") && !info->Has("CAN_ATTACK") && !info->Has("GARRISON") &&
+                      !info->Has("CASTLE_KEEP") && upper.find("GATE") == std::string::npos && ScannerCommandSetName(p).empty();
+        } else if (e.kind == kUnits) {
+            e.sub = info->Has("SIEGEENGINE") || info->Has("MACHINE") ? kUSSiege
+                    : info->Has("MONSTER")                            ? kUSMonsters
+                    : info->Has("CAVALRY")                            ? kUSCavalry
+                    : info->Has("ARCHER")                             ? kUSArchers
+                    : info->Has("PIKE")                               ? kUSPikes
+                                                                      : kUSInfantry;
+        }
         if (s.local && e.owner == s.local) e.category = kMine;
         else if (e.side == "Neutral") e.category = kNeutral;
         else if (scripted(e.owner) && (uint32_t)EvilSide(e.side) == localEvil) e.category = kAllies;
@@ -904,6 +1008,45 @@ Scan RunScan() {
     for (Entry& e : s.entries) {
         auto it = squad.find(e.addr);
         if (it != squad.end()) e.soldiers = it->second;
+    }
+    // Each flag says what it takes (the nearest linked building within 250 units), each such building
+    // that it is taken by its flag.
+    for (Entry& f : s.entries) {
+        if (!f.flag) continue;
+        const Entry* best = nullptr;
+        float bd = 250.f * 250.f;  // Umbar: a Shipwright stood 157 from its flag (2026-11-28 23:23)
+        for (const Entry& b : s.entries) {
+            if (!b.linked) continue;
+            float d = (b.x - f.x) * (b.x - f.x) + (b.y - f.y) * (b.y - f.y);
+            if (d < bd) bd = d, best = &b;
+        }
+        if (best) f.name = L"флаг захвата: " + best->name;
+    }
+    for (Entry& e : s.entries)
+        if (e.linked && !(s.local && e.owner == s.local)) e.name += L", захват флагом";
+    // The game's own word on who is an ally (Player_GetRelationshipToTeam): a skirmish's computer ally
+    // is a player of its own, not a story side, and its Gondor heroes stood in "чужие" (Durthang,
+    // 2026-11-27). Asked once per team, the answers kept 3 s.
+    {
+        static std::map<uint32_t, int> rel;
+        static DWORD relAt = 0;
+        static uint32_t relLocal = 0;
+        if (GetTickCount() - relAt > 3000 || relLocal != s.local) rel.clear(), relAt = GetTickCount(), relLocal = s.local;
+        std::vector<uint32_t> ask;
+        for (const Entry& e : s.entries) {
+            if (e.category != kOthers || !e.addr) continue;
+            uint32_t team = U32(e.addr + kObjTeam);
+            if (Ptr(team) && !rel.count(team) && std::find(ask.begin(), ask.end(), team) == ask.end()) ask.push_back(team);
+        }
+        if (!ask.empty() && s.local) {
+            std::vector<int> r = RelationsToTeams(s.local, ask);
+            for (size_t i = 0; i < ask.size(); ++i) rel[ask[i]] = i < r.size() ? r[i] : -1;
+        }
+        for (Entry& e : s.entries)
+            if (e.category == kOthers && e.addr) {
+                auto it = rel.find(U32(e.addr + kObjTeam));
+                if (it != rel.end() && it->second == 2) e.category = kAllies;
+            }
     }
     // A building stands on its foundation: a citadel on its fortress foundation (both "Fortress",
     // ids 502 and 484 at 861, 3202, 2026-11-01), an expansion on a fortress pad (Prison of the
@@ -957,15 +1100,23 @@ Scan RunScan() {
         uint32_t type = U32(ev), created = U32(ev + 8);
         if (type == 11 || created == 0) continue;
         Entry e;
-        // Several pings of one script share a frame (Lothlorien's five goblin caves).
-        e.id = kEventId | ((uint32_t)i << 24) | (created & 0xFFFFFF);
+        // Several pings of one script share a frame (Lothlorien's five goblin caves). The slot sits in bits
+        // 18-23: at bits 24-29 the slots 32-63 gave ids 0xA0..0xBF, the ranges of guide places (0xA0),
+        // hints (0xA1), opening places (0xA2) and their "сейчас" copies (0xA8..0xAA) (audit 3, 2026-11-27).
+        e.id = kEventId | ((uint32_t)i << 18) | (created & 0x3FFFF);
         e.category = kEvents;
         e.order = created;
-        // RadarEventType in the Zero Hour source (Radar.h); 3 is proven here, the rest HYPOTHESIS.
-        // Type 0: a mission's script points the minimap at something (OBJECT_ and TEAM_CREATE_RADAR_EVENT
-        // with type 0, 484 of 511 in the campaign maps); "Rescue the Fellowship" has nothing but this.
-        static const wchar_t* const kEventWords[] = {L"точка на карте", L"постройка", L"улучшение", L"нападение", L"сообщение", L"маяк",
-                                                     L"проникновение", L"план боя", L"найден скрытый враг", L"раскрыт ваш скрытый отряд"};
+        // Event types, PROVEN 2026-11-25 by every call of createEvent 0x6D98FA in game.dat (Ghidra):
+        // 0 a script's ping (OBJECT_/TEAM_CREATE_RADAR_EVENT, 484 of 511 in the campaign maps) and War
+        // of the Ring "LW:ReinforcementsArrived" (0x782214); 1 construction complete (0x88D993,
+        // DOZER:ConstructionComplete); 2 upgrade complete (0x8A1B9F, UPGRADE:UpgradeComplete); 3 under
+        // attack (0x6D9BF3); 4 infiltration (0x6D9A71, RADAR:Infiltration); 6 a player's beacon
+        // (BeaconClientUpdate 0x8CDCE9); 8 and 9 stealth discovered / neutralized (0x81ACD7,
+        // MESSAGE:StealthDiscovered / StealthNeutralized; which is which follows Zero Hour). 5 and 7:
+        // no caller in game.dat but the scripts' own type argument.
+        static const wchar_t* const kEventWords[] = {L"точка на карте", L"постройка готова", L"улучшение готово", L"нападение",
+                                                     L"проникновение", L"событие 5", L"маяк игрока", L"событие 7",
+                                                     L"найден скрытый враг", L"раскрыт ваш скрытый отряд"};
         e.ping = type == 0;
         e.name = type <= 9 ? kEventWords[type] : L"событие " + std::to_wstring(type);
         e.nameSource = "radar";
@@ -1103,7 +1254,8 @@ Scan RunScan() {
         }
         if (!active) continue;
         for (size_t k = 0; k < kv.second.places.size(); ++k) {
-            if (OnceScriptFired(kv.second.places[k].turned)) continue;
+            // "once" counts here as in the objectives' sections (no [PRE] or [HINT] uses it yet, audit 3).
+            if (OnceScriptFired(kv.second.places[k].once) || OnceScriptFired(kv.second.places[k].turned)) continue;
             if (!AnyScriptLive(kv.second.places[k].scripts) || visited(kv.second.places[k]) || plotBuilt(kv.second.places[k])) continue;
             if (pre && outside(kv.second.places[k].x, kv.second.places[k].y)) continue;  // another story of the map
             if (!hintPlaces.insert({(int)kv.second.places[k].x, (int)kv.second.places[k].y}).second) continue;
@@ -1207,10 +1359,15 @@ Scan RunScan() {
         for (const GuideName& gn : g->second.names)
             for (Entry& e : s.entries)
                 if (e.category == kTargets && e.addr && e.group == g->first && UpperA(e.tmpl) == gn.tmpl &&
-                    std::hypot(e.x - gn.x, e.y - gn.y) < 100.f)
-                    e.name = gn.words;
+                    std::hypot(e.x - gn.x, e.y - gn.y) < 100.f) {
+                    if (gn.skip) e.hidden = true;
+                    else e.name = gn.words;
+                }
     }
-    MarkShutWays(s, objectives);
+    if (steps) {
+        MarkShutWays(s, objectives);
+        AddCurrentSteps(s, objectives);
+    }
 
     QueryPerformanceCounter(&t1);
     QueryPerformanceFrequency(&fq);
@@ -1306,6 +1463,100 @@ std::wstring NameOf(uint32_t obj) {
     return info && !info->displayName.empty() ? info->displayName : CleanName(t);
 }
 
+// Health (game.dat 2.01, Ghidra project AgeOfTheRingAccess 2026-11-25): the unit tooltip
+// (UnitTooltip_Build 0x8EBC61, TOOLTIP:MaxHealth) calls vt+0x1C of the body interface at object
+// +0x25C. ActiveBody's interface vtable 0xC720F0 (set by its constructor 0x8C3841) holds vt+0x10
+// getHealth 0x5F2D41 "fld [ecx+8]; ret" and vt+0x1C getMaxHealth 0x6AA274 "fld [ecx+0x10]; ret".
+// The mod reads the two floats only when the body's vtable slots point at code with exactly those
+// bytes (D9 41 08 C3, D9 41 10 C3); any other body says nothing. No game code is called.
+constexpr uint32_t kObjBodyIf = 0x25C, kBodyHealth = 0x08, kBodyMaxHealth = 0x10;
+
+bool ReadHealth(uint32_t obj, float& cur, float& max) {
+    uint32_t body = Ptr(obj) ? U32(obj + kObjBodyIf) : 0;
+    uint32_t vt = Ptr(body) ? U32(body) : 0;
+    if (!Ptr(vt)) return false;
+    uint32_t get = U32(vt + 0x10), getMax = U32(vt + 0x1C);
+    if (!Ptr(get) || !Ptr(getMax) || U32(get) != 0xC30841D9u || U32(getMax) != 0xC31041D9u) return false;
+    cur = F32(body + kBodyHealth);
+    max = F32(body + kBodyMaxHealth);
+    return max > 0.f && max < 1e7f && cur >= 0.f && cur <= max * 4.f;
+}
+
+// Percent of full health, 1-100 while alive (a sliver counts as 1), -1 when unknown.
+int HealthPercent(uint32_t obj) {
+    float cur = 0, max = 0;
+    if (!ReadHealth(obj, cur, max)) return -1;
+    if (cur <= 0.f) return 0;
+    int p = (int)std::ceil(cur * 100.f / max);
+    return p < 1 ? 1 : p > 100 ? 100 : p;
+}
+
+bool IsHordeObject(uint32_t obj) {
+    if (!Ptr(obj)) return false;
+    const ObjectInfo* info = TemplateOf(U32(obj + kObjTemplate)).info;
+    return info && info->Has("HORDE");
+}
+
+// End: the health of what is selected. Hordes are left out, as the game's own tooltip does:
+// UnitTooltip_Build skips TOOLTIP:MaxHealth when template byte +0x115 has bit 0x20, which is
+// KindOf HORDE (PROVEN 2026-11-25: the pathfinder's debug line "horde" at 0x6F1613 follows the same
+// test). Each soldier has a body of its own.
+std::wstring SelectionHealthWords(const std::vector<uint32_t>& sel) {
+    std::vector<std::wstring> parts;
+    int shown = 0;
+    for (uint32_t o : sel) {
+        if (IsHordeObject(o)) continue;
+        int p = HealthPercent(o);
+        if (p < 0) continue;
+        if (++shown > 4) break;
+        parts.push_back((sel.size() == 1 ? L"" : NameOf(o) + L" ") + std::to_wstring(p) + L"%");
+    }
+    if (parts.empty()) return L"";
+    std::wstring t = L"Здоровье";
+    for (size_t i = 0; i < parts.size(); ++i) t += (i ? L", " : L" ") + parts[i];
+    return t + L".";
+}
+
+// Heroes of the player and of allied sides: a warning when health falls below a half and below a
+// quarter (The Lord of the Rings mission is lost when Sauron dies before Celebrimbor; Dol Guldur's
+// waves start over when the Witch-king or Khamul dies). Level 0 above 50 %, 1 below, 2 below 25 %;
+// it drops back only above 60 % and 35 %, so a hero hovering at a line is not repeated. The first
+// sight of a hero sets its level silently (a loaded game is not a warning).
+std::map<uint32_t, int> g_healthLevel;
+
+void HealthWatch(const Scan& s) {
+    // combat.cpp: the heroes to watch for hits and deaths, and the other sides' names by id.
+    std::vector<std::pair<uint32_t, std::wstring>> heroes;
+    std::map<uint32_t, std::wstring> others;
+    for (const Entry& e : s.entries) {
+        if (!e.addr) continue;
+        if (e.kind == kHeroes && (e.category == kMine || e.category == kAllies)) heroes.push_back({e.addr, e.name});
+        else if (e.category == kOthers) others[e.id] = e.name;
+    }
+    CombatWatch(heroes, std::move(others));
+    std::set<uint32_t> seen;
+    for (const Entry& e : s.entries) {
+        if (!e.addr || e.kind != kHeroes || (e.category != kMine && e.category != kAllies)) continue;
+        int p = HealthPercent(e.addr);
+        if (p <= 0) continue;
+        seen.insert(e.id);
+        int level = p < 25 ? 2 : p < 50 ? 1 : 0;
+        auto it = g_healthLevel.find(e.id);
+        if (it == g_healthLevel.end()) { g_healthLevel[e.id] = level; continue; }
+        int& old = it->second;
+        if (level > old) {
+            std::wstring t = e.name + L": здоровье " + std::to_wstring(p) + L"%" + (level == 2 ? L", опасно!" : L".");
+            Speak(t, false);
+            LogLine(L"health: " + Widen(e.tmpl.c_str()) + L" " + std::to_wstring(p) + L"% -> " + t);
+            old = level;
+        } else if (level < old && p > (old == 2 ? 35 : 60)) {
+            old = level;
+        }
+    }
+    for (auto it = g_healthLevel.begin(); it != g_healthLevel.end();)
+        it = seen.count(it->first) ? std::next(it) : g_healthLevel.erase(it);
+}
+
 std::wstring Metres(float units) {
     int n = (int)std::lround(units / kUnitsPerMetre);
     int d = n % 10, h = n % 100;
@@ -1313,7 +1564,9 @@ std::wstring Metres(float units) {
     return std::to_wstring(n) + L" " + w;
 }
 
-// Map direction: +x east, +y north (HYPOTHESIS: SAGE map axes, not yet checked in game).
+// Map direction: +x east, +y north. PROVEN 2026-11-25 from map good isengard: its hint "Gandalf has
+// arrived to the South" goes with Waypoint - Gandalf Spawn (2890, -111), south-east of Orthanc
+// (1075, 1224), and the Isen dam (223, 2083) lies north-west of Orthanc, as in the book.
 std::wstring Direction(float dx, float dy) {
     static const wchar_t* names[8] = {L"восток", L"северо-восток", L"север", L"северо-запад",
                                       L"запад", L"юго-запад", L"юг", L"юго-восток"};
@@ -1352,24 +1605,150 @@ std::string g_targetKey;  // upper-case tag or a shelf
 std::wstring g_targetName;
 
 const wchar_t* ShelfName(const std::string& k) {
-    return k == "#G" ? L"метки игры" : k == "#M" ? L"метки" : k == "#I" ? L"предметы" : k == "#T" ? L"разговоры"
+    return k == "#C" ? L"сейчас" : k == "#G" ? L"метки игры" : k == "#M" ? L"метки" : k == "#I" ? L"предметы" : k == "#T" ? L"разговоры"
            : k == "#S" ? L"дальше по сюжету" : L"все";
 }
 
+bool AnyCurrentStep(const Scan& s) {
+    for (const Entry& e : s.entries)
+        if (e.category == kTargets && e.group == "#C" && e.placed) return true;
+    return false;
+}
+
+// The unit whose walk the game's path check is asked for: the first selected unit with an AI (obj
+// +0x260), else, with nothing selected, the player's first hero with one, else any own unit with one.
+// Audit 2026-11-27: with nothing selected every place read as reachable, so "сейчас" named another
+// step than it did a moment later with the hero selected.
+uint32_t PathUnit(const Scan& s) {
+    for (uint32_t o : Selection())
+        if (Ptr(U32(o + 0x260))) return o;
+    uint32_t any = 0;
+    for (const Entry& e : s.entries) {
+        if (!e.addr || e.category != kMine || e.kind == kBuildings || !Ptr(U32(e.addr + 0x260))) continue;
+        if (e.kind == kHeroes) return e.addr;
+        if (!any) any = e.addr;
+    }
+    return any;
+}
+
+// An "entered the area" step the game has not counted: the tracer's step for the objective is an "enter"
+// condition (NAMED_/TEAM_ENTERED_AREA, true only on the frame the unit crosses in), it is all its clause waits
+// for now, and the unit stands in the area (within its reach of the area's point). Lighting the Beacons,
+// 2026-11-27 19:05-19:10: Pippin stood in Bergil's third hideout and "Bergil - Found 03" never fired (he had
+// walked in while a line played, "Minas Tirith - Speech - Stop" set); moved out and back in, it fired at once.
+// The selected unit a place names: "Torch 02 (для Aragorn)", "(для Gandalf и Pippin вместе)" -> the first one,
+// matched by name start ("Halbarad" is "Halbarad Dúnadan"). 0 when the place names none or none is selected.
+// Paths of the Dead, 2026-11-27 19:26-19:30: the walk followed the first selected, the Grey Company squad, which
+// stood 0.2-0.7 m outside Brazier 3's and Torch 02's areas; only Aragorn entering lights them, so they stayed dark.
+uint32_t HeroFor(const std::wstring& name, const std::vector<uint32_t>& sel) {
+    size_t a = name.find(L"(для ");
+    size_t b = a == std::wstring::npos ? a : name.find(L')', a);
+    if (b == std::wstring::npos) return 0;
+    std::wstring list = name.substr(a + 5, b - a - 5);
+    size_t cut = (std::min)({list.find(L", "), list.find(L" и "), list.find(L" вместе")});
+    std::wstring first = list.substr(0, cut);
+    if (first.empty() || first == L"всех героев") return 0;
+    for (uint32_t o : sel) {
+        std::wstring n = NameOf(o);
+        if (n == first || n.rfind(first + L" ", 0) == 0) return o;
+    }
+    return 0;
+}
+
+bool ReentryNeeded(const std::string& tag, uint32_t unit, ObjTraceStepInfo& st) {
+    if (tag.empty() || !unit || !ObjTraceStepFull(tag, st) || !st.enter || !st.alone) return false;
+    float ux, uy, uz;
+    ReadPosition(unit, ux, uy, uz);
+    float reach = st.reach > 0 ? st.reach : 100.f;
+    return std::hypot(ux - st.x, uy - st.y) <= reach + 30.f;
+}
+
+// The game's path check near a guide place (PathNear: the point or the ground 5 m around it) for
+// PathUnit, kept 10 s per unit and place. 1 or -1 (could not ask) count as reachable; a failed ask is
+// not kept (it was, for 10 s: nothing selected at the first look hid every later answer).
+std::map<std::tuple<uint32_t, int, int>, std::pair<DWORD, int>> g_reachCache;
+
+int PlaceReachable(const Scan& s, float x, float y) {
+    uint32_t unit = PathUnit(s);
+    if (!unit) return -1;
+    auto key = std::make_tuple(unit, (int)x, (int)y);
+    auto it = g_reachCache.find(key);
+    if (it != g_reachCache.end() && GetTickCount() - it->second.first < 10000) return it->second.second;
+    float ux, uy, uz;
+    ReadPosition(unit, ux, uy, uz);
+    int p = PathNear(unit, x, y, uz);
+    if (p >= 0) {
+        if (g_reachCache.size() > 2000) g_reachCache.clear();
+        g_reachCache[key] = {GetTickCount(), p};
+    }
+    return p;
+}
+
+// Asks the places not in the cache in one game-thread job (PathNearMany), so the PlaceReachable calls
+// that follow cost nothing.
+void PrefetchReachable(const Scan& s, const std::vector<std::pair<float, float>>& points) {
+    uint32_t unit = PathUnit(s);
+    if (!unit) return;
+    std::vector<std::pair<float, float>> ask;
+    std::set<std::pair<int, int>> seen;
+    for (const auto& pt : points) {
+        auto key = std::make_tuple(unit, (int)pt.first, (int)pt.second);
+        auto it = g_reachCache.find(key);
+        if (it != g_reachCache.end() && GetTickCount() - it->second.first < 10000) continue;
+        if (seen.insert({(int)pt.first, (int)pt.second}).second) ask.push_back(pt);
+    }
+    if (ask.empty()) return;
+    float ux, uy, uz;
+    ReadPosition(unit, ux, uy, uz);
+    std::vector<int> r = PathNearMany(unit, ask, uz);
+    if (g_reachCache.size() > 2000) g_reachCache.clear();
+    for (size_t i = 0; i < ask.size() && i < r.size(); ++i)
+        if (r[i] >= 0) g_reachCache[std::make_tuple(unit, (int)ask[i].first, (int)ask[i].second)] = {GetTickCount(), r[i]};
+}
+
+// What the full lists of "цели" leave out (the player, 2026-11-27: nothing that cannot be done now):
+// a target cut off by a shut way (its opening place stays), the later story while an objective is
+// open, and a guide place the game's path check says no walk reaches when no lead opens a way to it.
+bool InactiveTarget(const Scan& s, const Entry& e) {
+    if (e.category != kTargets || e.group == "#C" || g_targetKey == "#C") return false;
+    if (e.blocked) return true;
+    if (!strcmp(e.shelf, "#S") && AnyCurrentStep(s)) return true;
+    if (!e.addr && !e.gateStep && !strcmp(e.nameSource, "guides.ini") && !HasLeadNear(e.x, e.y) && PlaceReachable(s, e.x, e.y) == 0) {
+        static std::map<std::wstring, DWORD> said;  // every list rebuild asked: once a minute per place
+        auto it = said.find(e.name);
+        if (it == said.end() || GetTickCount() - it->second > 60000) {
+            said[e.name] = GetTickCount();
+            LogLine(L"scanner: left out, no path: " + e.name);
+        }
+        return true;
+    }
+    return false;
+}
+
+// For a place no walk reaches now (defined beside the gates): the shut way whose opening the unit can
+// walk to and the game waits for now (1: gx, gy, words), or what the story needs before that way can
+// open (2: later = the tracer's words), else 0. Kept 5 s per place.
+int OpeningFor(uint32_t unit, float tx, float ty, float& gx, float& gy, std::wstring& words, std::wstring& later);
+
 std::vector<std::string> TargetGroups(const Scan& s) {
     std::vector<std::string> out;
+    for (const Entry& e : s.entries)
+        if (e.category == kTargets && e.group == "#C") { out.push_back("#C"); break; }
     // The game's own light is where the mission wants the player now.
     for (const Entry& e : s.entries)
         if (e.category == kTargets && e.group.empty() && !strcmp(e.shelf, "#G")) { out.push_back("#G"); break; }
     for (const Objective& o : ReadObjectives()) {
         std::string tag = UpperA(o.tag);
         for (const Entry& e : s.entries)
-            if (e.category == kTargets && e.group == tag) { out.push_back(tag); break; }
+            if (e.category == kTargets && e.group == tag && !e.blocked && !e.hidden) { out.push_back(tag); break; }
     }
-    for (const char* shelf : {"#S", "#M", "#I", "#T"})
+    bool current = AnyCurrentStep(s);
+    for (const char* shelf : {"#S", "#M", "#I", "#T"}) {
+        if (current && !strcmp(shelf, "#S")) continue;  // the later story waits while an objective is open
         for (const Entry& e : s.entries)
-            if (e.category == kTargets && e.group.empty() && !e.hidden && !strcmp(e.shelf, shelf)) { out.push_back(shelf); break; }
-    out.push_back("#A");
+            if (e.category == kTargets && e.group.empty() && !e.hidden && !e.blocked && !strcmp(e.shelf, shelf)) { out.push_back(shelf); break; }
+    }
+    if (out.empty()) out.push_back("#A");  // nothing else: the everything-list says "ничего нет"
     return out;
 }
 
@@ -1382,15 +1761,24 @@ void PickTargetGroup(const std::vector<std::string>& groups, const std::string& 
     (void)groups;
 }
 
+int g_sub[kCategories][kKinds] = {};  // End's subcategory per category and kind
+
+int CurrentSub() {
+    if (!HasKinds(g_category)) return 0;
+    int kind = g_kind[g_category];
+    return g_sub[g_category][kind] < SubCount(kind) ? g_sub[g_category][kind] : 0;
+}
+
 int OrderKey() {
     if (g_category == kTargets) return (int)(std::hash<std::string>()(g_targetKey) | 0x40000000u);
-    return g_category * kKinds + (HasKinds(g_category) ? g_kind[g_category] : kAll);
+    return (g_category * kKinds + (HasKinds(g_category) ? g_kind[g_category] : kAll)) * 16 + CurrentSub();
 }
 std::vector<uint32_t>& CurrentOrder() { return g_order[OrderKey()]; }
 
 std::wstring PlaceName() {
     std::wstring t = kCategoryNames[g_category];
     if (HasKinds(g_category)) t += std::wstring(L", ") + kKindNames[g_kind[g_category]];
+    if (CurrentSub()) t += std::wstring(L", ") + SubName(g_kind[g_category], CurrentSub());
     if (g_category == kTargets) t += L", " + g_targetName;
     return t;
 }
@@ -1429,6 +1817,200 @@ void UpdateReference(const Scan& s) {
 
 float Dist(const Entry& e) { return std::hypot(e.x - g_refX, e.y - g_refY); }
 
+// "цели" opens on "сейчас" (#C): one entry per open objective, the step to do now, and the
+// game's own marker when it shows one (the player's wish 2026-11-27: "цели" and "задания" said
+// almost the same, and both were full of places of other stages). The step: the place that opens a
+// shut way first, else the earliest guide place of the story not yet done, else the nearest object
+// of the objective, else a place cut off by a shut way. An objective with none of them is listed by
+// its text alone; Shift+Home says what the game waits for. The full lists stay one Shift+PageDown away.
+constexpr uint32_t kCurrentStepId = 0x08000000u;
+void AddCurrentSteps(Scan& s, const std::vector<Objective>& objectives) {
+    std::vector<Entry> add;
+    // A light over a place of a finished objective and of no open one is no step now: Lighting the Beacons'
+    // arena light stays over the Master-at-Arms after the training ("you may return at anytime"), and
+    // "сейчас" named it first; the player walked there (log 2026-11-27 18:29-18:32). It stays in "метки игры".
+    auto nearGuidePlace = [&objectives](const Entry& m, bool done) {
+        for (const Objective& o : objectives) {
+            if (done ? !o.done : (!o.shown || o.done)) continue;
+            auto g = g_guides.find(UpperA(o.tag));
+            if (g == g_guides.end()) continue;
+            for (const GuidePlace& p : g->second.places)
+                if (std::hypot(p.x - m.x, p.y - m.y) < 150.f) return true;
+        }
+        return false;
+    };
+    for (const Entry& e : s.entries)
+        if (e.category == kTargets && e.group.empty() && !strcmp(e.shelf, "#G") && !e.hidden) {
+            if (nearGuidePlace(e, true) && !nearGuidePlace(e, false)) continue;
+            Entry c = e;
+            c.group = "#C";
+            c.id = e.id ^ kCurrentStepId;
+            c.order = 0;
+            // labels.ini already calls it "метка игры": "Метка игры: метка игры: Soldier of Minas Tirith" (18:25).
+            bool named = e.name.compare(0, 10, L"метка игры") == 0 || e.name.compare(0, 10, L"Метка игры") == 0;
+            c.name = named ? L"Метка игры" + e.name.substr(10) : L"Метка игры: " + e.name;
+            add.push_back(c);
+            break;
+        }
+    std::vector<const Objective*> open;
+    for (const Objective& o : objectives)
+        if (o.shown && !o.done) open.push_back(&o);
+    // Main objectives first, bonus ones after.
+    std::stable_sort(open.begin(), open.end(), [](const Objective* a, const Objective* b) {
+        bool ab = UpperA(a->tag).find("BONUS") != std::string::npos, bb = UpperA(b->tag).find("BONUS") != std::string::npos;
+        return !ab && bb;
+    });
+    {
+        std::set<std::string> tags;
+        for (const Objective* o : open) tags.insert(UpperA(o->tag));
+        std::vector<std::pair<float, float>> pts;
+        for (const Entry& e : s.entries)
+            if (e.category == kTargets && !e.hidden && !e.addr && !e.blocked && !e.gateStep && tags.count(e.group) &&
+                !strcmp(e.nameSource, "guides.ini"))
+                pts.push_back({e.x, e.y});
+        for (const Objective* o : open) {
+            float tx = 0, ty = 0;
+            std::wstring tw;
+            if (ObjTraceStep(o->tag, tx, ty, tw)) pts.push_back({tx, ty});
+        }
+        PrefetchReachable(s, pts);
+    }
+    for (const Objective* o : open) {
+        std::string tag = UpperA(o->tag);
+        const Entry* gate = nullptr, *place = nullptr, *object = nullptr, *cut = nullptr;
+        std::vector<const Entry*> places;
+        for (const Entry& e : s.entries) {
+            if (e.category != kTargets || e.group != tag || e.hidden) continue;
+            if (e.gateStep) { if (!gate) gate = &e; continue; }
+            if (e.blocked) { if (!cut) cut = &e; continue; }
+            if (!e.addr && !strcmp(e.nameSource, "guides.ini")) places.push_back(&e);
+            else if (e.addr && (!object || Dist(e) < Dist(*object))) object = &e;
+        }
+        // The earliest place of the story that can be walked to (or opened by a lead); the
+        // earliest of all when the game says none can.
+        std::sort(places.begin(), places.end(), [](const Entry* a, const Entry* b) { return (a->id & 0xFF) < (b->id & 0xFF); });
+        // First of all, what the game itself waits for (objtrace: the first unmet "hero in the area"
+        // of the chain behind the completing scripts, evaluated by the game's own evaluator). A guide
+        // place within 10 m of it keeps its name; else the area's point is the step.
+        float tx = 0, ty = 0;
+        std::wstring tw;
+        Entry live;
+        uint32_t unit = PathUnit(s);
+        bool traced = ObjTraceStep(o->tag, tx, ty, tw);
+        bool haveLive = traced && (HasLeadNear(tx, ty) || PlaceReachable(s, tx, ty) != 0);
+        bool fromLive = false;  // the step is the place the game's tracer waits for now
+        auto liveEntry = [&]() {
+            live.id = kObjectiveId | kCurrentStepId | 0x100u | (uint32_t)o->index;
+            live.category = kTargets;
+            live.kind = kAll;
+            live.x = tx, live.y = ty;
+            live.tmpl = o->tag;
+            live.nameSource = "objtrace";
+            live.name = tw;
+            return &live;
+        };
+        if (haveLive) {
+            for (const Entry* p : places)
+                if (std::hypot(p->x - tx, p->y - ty) < 100.f) { place = p; fromLive = true; break; }
+            // A live step that is none of the guide's places stands in only when the guide has no
+            // place at all: before an objective shows, its chain can lead into an earlier story
+            // (tools\audit_trace.py, 82 of 474 objectives at the missions' start, 2026-11-27).
+            if (!place && places.empty()) place = liveEntry(), fromLive = true;
+        }
+        if (!place)
+            for (const Entry* p : places)
+                if (HasLeadNear(p->x, p->y) || PlaceReachable(s, p->x, p->y) != 0) { place = p; break; }
+        // None of the guide's places can be walked to now, but the game's own tracer names one that can
+        // (inside the active border): that one, rather than "Пока недоступно" (audit 2026-11-27).
+        if (!place && !places.empty() && haveLive && !gate && !object && (s.maxX <= 0 || (tx < s.maxX && ty < s.maxY)))
+            place = liveEntry(), fromLive = true;
+        // Still none: a shut way between, whose opening the game waits for now and the unit can walk to,
+        // goes first ("сначала ..., потом ..."); one the story opens only later says what comes before.
+        float gx = 0, gy = 0;
+        std::wstring openWords, laterWords;
+        int opening = 0;
+        if (!place && !places.empty() && !gate && !object && unit)
+            opening = OpeningFor(unit, places[0]->x, places[0]->y, gx, gy, openWords, laterWords);
+        if (opening == 1) place = places[0];
+        bool closedNow = !place && !gate && !object && (!places.empty() || cut);  // nothing of it in reach now
+        const Entry* step = gate ? gate : place ? place : object;
+        Entry c;
+        std::wstring stepName = step ? step->name : L"";
+        if (step) {
+            c = *step;
+            c.id = step->id ^ kCurrentStepId;
+            c.live = fromLive;
+            if (opening == 1) {
+                c.x = gx, c.y = gy;
+                stepName = L"сначала " + openWords + L", потом " + step->name;
+            }
+            // A place behind a door its lead's script still has to open: the lead is the step now,
+            // when the game's path check (asked at most every 5 s per place) says no walk gets there.
+            if (opening != 1 && !step->addr && HasLeadNear(step->x, step->y)) {
+                // Kept per unit too: another hero selected may stand on the other side of the door (audit 4).
+                static std::map<std::tuple<uint32_t, int, int>, std::pair<DWORD, const GuidePlace*>> cache;
+                auto key = std::make_tuple(unit, (int)step->x, (int)step->y);
+                if (cache.size() > 500) cache.clear();
+                auto it = cache.find(key);
+                if (it == cache.end() || GetTickCount() - it->second.first > 5000) {
+                    const GuidePlace* lead = nullptr;
+                    float ux = 0, uy = 0, uz = 0;
+                    if (unit) ReadPosition(unit, ux, uy, uz);
+                    if (unit && PathNear(unit, step->x, step->y, uz) == 0) lead = LeadFor(unit, step->x, step->y, uz);
+                    it = cache.insert_or_assign(key, std::make_pair(GetTickCount(), lead)).first;
+                }
+                if (const GuidePlace* l = it->second.second) {
+                    c.x = l->x, c.y = l->y;
+                    stepName = L"сначала " + l->words + L", потом " + step->name;
+                }
+            }
+        } else {
+            c.id = kObjectiveId | kCurrentStepId | (uint32_t)o->index;
+            c.category = kTargets;
+            c.kind = kAll;
+            c.placed = false;
+            c.tmpl = o->tag;
+            c.nameSource = "lotr.str";
+        }
+        c.group = "#C";
+        c.objective = o->tag;
+        c.order = 1 + (uint32_t)add.size();
+        std::wstring text = ObjectiveText(o->tag);
+        while (!text.empty() && (text.back() == L'.' || text.back() == L' ')) text.pop_back();
+        if (closedNow) {
+            // Lighting the Beacons, Rath Dinen while its approach is shut: listed, last, with no walk.
+            c = Entry();
+            c.id = kObjectiveId | kCurrentStepId | (uint32_t)o->index;
+            c.category = kTargets;
+            c.kind = kAll;
+            c.placed = false;
+            c.tmpl = o->tag;
+            c.nameSource = "lotr.str";
+            c.group = "#C";
+            c.objective = o->tag;
+            c.order = 1000 + (uint32_t)add.size();
+            // What the way waits for, by the game's tracer of its opening scripts (Bergil behind the Sixth
+            // Level Gate: Rath Dinen and the armour first); a cut-off target says its own shut way.
+            c.name = text + L". Пока недоступно: " +
+                     (!laterWords.empty()          ? L"путь закрыт, сначала " + laterWords
+                      : places.empty() && cut      ? cut->name
+                                                   : std::wstring(L"путь закрыт, сначала другие задания"));
+            c.blocked = true;  // RouteStart and Ctrl+End say so instead of walking into the wall
+            add.push_back(c);
+            continue;
+        }
+        c.name = step ? text + L". Сейчас: " + stepName : text + L". Места на карте нет, Shift+Home: что ждёт игра";
+        {
+            ObjTraceStepInfo st;
+            uint32_t hero = HeroFor(stepName, Selection());
+            if (ReentryNeeded(o->tag, hero ? hero : unit, st))
+                c.name += L". Игра не засчитала вход в зону: Ctrl+Shift+End выведет героя из неё и введёт снова";
+        }
+        add.push_back(c);
+    }
+    s.entries.insert(s.entries.end(), add.begin(), add.end());
+}
+
 // Where to go when the list in hand has no place: between objectives ("задания" is empty after
 // Survive the orc ambush, Gladden Fields 2026-11-05 23:46) or under an objective with none of its
 // own ("Speak to heroes"). A point the mission marked on the radar in the last five minutes, then
@@ -1463,8 +2045,10 @@ bool InCurrent(const Entry& e) {
     if (e.hidden || e.category != g_category || (e.addr && e.id == g_refId)) return false;
     if (g_category == kTargets)
         return g_targetKey == "#A" || e.group == g_targetKey || (e.group.empty() && g_targetKey == e.shelf);
+    if (e.decor && g_category != kMine) return false;
     int kind = HasKinds(g_category) ? g_kind[g_category] : kAll;
-    return kind == kAll || e.kind == kind;
+    int sub = CurrentSub();
+    return (kind == kAll || e.kind == kind) && (!sub || e.sub == sub);
 }
 
 // Rebuilds the current list. Objects: nearest first when fresh; otherwise the order
@@ -1479,12 +2063,19 @@ void Reorder(const Scan& s, bool fresh) {
         }
     }
     std::vector<const Entry*> in;
+    if (g_category == kTargets && g_targetKey != "#C") {
+        std::vector<std::pair<float, float>> pts;
+        for (const Entry& e : s.entries)
+            if (InCurrent(e) && !e.addr && !e.blocked && !e.gateStep && !strcmp(e.nameSource, "guides.ini")) pts.push_back({e.x, e.y});
+        PrefetchReachable(s, pts);
+    }
     for (const Entry& e : s.entries)
-        if (InCurrent(e)) in.push_back(&e);
+        if (InCurrent(e) && !InactiveTarget(s, e)) in.push_back(&e);
     if (g_category == kEvents) {
         std::stable_sort(in.begin(), in.end(), [](const Entry* a, const Entry* b) { return a->order > b->order; });
         fresh = true;
-    } else if (g_category == kObjectives) {
+    } else if (g_category == kObjectives || (g_category == kTargets && g_targetKey == "#C")) {
+        // "сейчас": the game's marker, the main objectives, then the bonus ones (AddCurrentSteps).
         std::stable_sort(in.begin(), in.end(), [](const Entry* a, const Entry* b) { return a->order < b->order; });
         fresh = true;
     } else {
@@ -1515,7 +2106,9 @@ void Reorder(const Scan& s, bool fresh) {
 
 // Scans, updates the reference and the current list. Returns the scan.
 Scan Refresh(bool forceFresh, bool& resorted) {
-    Scan s = RunScan();
+    // Shut ways and "сейчас" mark and add targets only: in "мои" or "чужие" a key asked the tracer and
+    // 17-22 path checks for nothing (60-150 ms, log 2026-11-27 18:26:41-18:26:58; audit 3).
+    Scan s = RunScan(g_category == kTargets);
     uint32_t oldRef = g_refId;
     bool hadRef = g_haveRef;
     UpdateReference(s);
@@ -1534,6 +2127,11 @@ std::wstring Describe(const Entry& e) {
     float dx = x - g_refX, dy = y - g_refY;
     std::wstring t = e.name;
     if (e.soldiers > 0) t += L", в отряде " + std::to_wstring(e.soldiers);
+    // Damaged heroes, units and buildings say their health (whole ones stay short).
+    if (e.addr && e.soldiers == 0 && !IsHordeObject(e.addr)) {
+        int p = HealthPercent(e.addr);
+        if (p > 0 && p < 100) t += L", здоровье " + std::to_wstring(p) + L"%";
+    }
     if ((e.category == kOthers || e.category == kAllies) && !e.side.empty()) t += L", " + Widen(e.side.c_str());
     t += L", " + Metres(std::hypot(dx, dy));
     if (std::hypot(dx, dy) >= kUnitsPerMetre) t += L", " + Direction(dx, dy);
@@ -1610,8 +2208,13 @@ std::wstring SelectionWords(const std::vector<uint32_t>& sel) {
 
 std::wstring MoneyWords() {
     uint32_t local = LocalPlayer();
-    if (local && U32(local + kPlayerMoneyVt) == kMoneyVtable) return L"Деньги " + std::to_wstring(U32(local + kPlayerMoney));
-    return L"Деньги не найдены";
+    std::wstring t = local && U32(local + kPlayerMoneyVt) == kMoneyVtable ? L"Деньги " + std::to_wstring(U32(local + kPlayerMoney))
+                                                                           : std::wstring(L"Деньги не найдены");
+    int used = 0, total = 0;
+    if (local && CommandPoints(local, used, total) && total > 0)
+        t += L". Командные очки: занято " + std::to_wstring(used) + L" из " + std::to_wstring(total) + L", свободно " +
+             std::to_wstring((std::max)(0, total - used));
+    return t;
 }
 
 // End: what is selected; with nothing selected, the money (player's choice 2026-11-01).
@@ -1640,8 +2243,29 @@ std::wstring NearbyEnemies(uint32_t unit) {
 
 void Status(bool moneyOnly) {
     std::vector<uint32_t> sel = Selection();
-    std::wstring t = moneyOnly || sel.empty() ? MoneyWords() : L"Выделено: " + SelectionWords(sel);
-    if (!moneyOnly && !sel.empty()) t += L". " + NearbyEnemies(sel[0]);
+    if (!moneyOnly && sel.empty()) { Speak(L"Ничего не выделено", true); return; }
+    std::wstring t = moneyOnly ? MoneyWords() : L"Выделено: " + SelectionWords(sel);
+    if (!moneyOnly && !sel.empty()) {
+        std::wstring health = SelectionHealthWords(sel);
+        // One selected: what the game's own unit tooltip adds (UnitTooltip_Build 0x8EBC61): full
+        // health in points, rank (TOOLTIP:Rank, Object_GetRankLevel) and battles fought (object +0x488).
+        if (sel.size() == 1) {
+            float cur = 0, max = 0;
+            if (!IsHordeObject(sel[0]) && ReadHealth(sel[0], cur, max))
+                health += L" " + std::to_wstring((int)std::ceil(cur)) + L" из " + std::to_wstring((int)std::lround(max)) + L".";
+            const ObjectInfo* si = TemplateOf(U32(sel[0] + kObjTemplate)).info;
+            int rank = si && si->Has("STRUCTURE") ? 0 : ObjectRank(sel[0]);  // a fortress said "Ранг 1"
+            if (rank > 0) health += L" Ранг " + std::to_wstring(rank) + L".";
+            int battles = (int)U32(sel[0] + 0x488);
+            if (battles > 0 && battles < 100000) health += L" Битв: " + std::to_wstring(battles) + L".";
+        }
+        t += L". " + (health.empty() ? L"" : health + L" ") + NearbyEnemies(sel[0]);
+    }
+    // Х: the mission's running countdowns after the money.
+    if (moneyOnly) {
+        std::wstring timers = HintsTimersWords();
+        if (!timers.empty()) t += L". " + timers;
+    }
     Speak(t, true);
     uint32_t local = LocalPlayer();
     wchar_t b[160];
@@ -1668,6 +2292,148 @@ std::wstring BuildingWords(const TemplateInfo& t, bool withDescription) {
     if (t.info && t.info->buildCost > 0) w += L", цена " + std::to_wstring(t.info->buildCost);
     if (withDescription) w += L". " + (t.info && !t.info->description.empty() ? t.info->description : L"нет описания");
     return w;
+}
+
+bool CameraTo(float x, float y, float z);
+void ClickWindowCentre(bool right);
+bool CursorToWindowCentre(POINT& pt);
+
+// Resource buildings (TerrainResourceBehavior): the game's own claim share at the camera's centre,
+// where Enter puts the building (the click lands at the window centre).
+std::wstring ResourceHereWords(const TemplateInfo& t) {
+    if (!t.info || t.info->resourceRadius <= 0) return L"";
+    float cx = 0, cy = 0;
+    CameraPosition(cx, cy);
+    std::vector<float> f = ClaimableFractions({{cx, cy}}, t.info->resourceRadius, t.info->resourceHigh);
+    if (f.empty() || f[0] < 0) return L"";
+    return L". Доход на этом месте " + std::to_wstring((int)std::floor(f[0] * 100.f + 0.5f)) +
+           L"%. Shift+End: найти место выгоднее";
+}
+
+// Shift+End while placing a resource building: the points within 40 m of the camera's centre, every
+// 5 m, asked of the game's TerrainResourceManager; the camera goes to the best one (the nearest of
+// equal ones), where Enter places the building. Whether the ground there takes a building is the
+// game's to say at the click ("Не поставлено" then; press again for the next best).
+std::vector<std::pair<float, float>> g_siteQueue;  // the remaining good sites, best first
+uint32_t g_siteTemplate = 0;
+std::pair<float, float> g_siteLast{0.f, 0.f};  // where the camera was sent last
+
+void BestResourceSite(const TemplateInfo& t) {
+    float cx = 0, cy = 0;
+    CameraPosition(cx, cy);
+    uint32_t key = PendingPlace();
+    bool moved = std::hypot(cx - g_siteLast.first, cy - g_siteLast.second) > 100.f;  // the player went elsewhere
+    if (key != g_siteTemplate || g_siteQueue.empty() || moved) {
+        g_siteTemplate = key;
+        g_siteQueue.clear();
+        std::vector<std::pair<float, float>> pts;
+        for (int dx = -8; dx <= 8; ++dx)
+            for (int dy = -8; dy <= 8; ++dy)
+                if (dx * dx + dy * dy <= 64) pts.push_back({cx + dx * 50.f, cy + dy * 50.f});
+        std::vector<float> f = ClaimableFractions(pts, t.info->resourceRadius, t.info->resourceHigh);
+        if (f.empty()) { Speak(L"Игра не ответила, сколько земли свободно", true); return; }
+        std::vector<size_t> idx(pts.size());
+        for (size_t i = 0; i < idx.size(); ++i) idx[i] = i;
+        std::sort(idx.begin(), idx.end(), [&](size_t a, size_t b) {
+            if (std::fabs(f[a] - f[b]) > 0.02f) return f[a] > f[b];
+            return std::hypot(pts[a].first - cx, pts[a].second - cy) < std::hypot(pts[b].first - cx, pts[b].second - cy);
+        });
+        // Keep the best few that stand apart, so "the next one" is really another place.
+        for (size_t i : idx) {
+            bool apart = true;
+            for (const auto& q : g_siteQueue) apart &= std::hypot(q.first - pts[i].first, q.second - pts[i].second) >= 150.f;
+            if (apart) g_siteQueue.push_back(pts[i]);
+            if (g_siteQueue.size() >= 5) break;
+        }
+        wchar_t b[120];
+        swprintf_s(b, L"placement: best sites around (%.0f, %.0f): %zu kept, top %.2f", cx, cy, g_siteQueue.size(), f[idx[0]]);
+        LogLine(b);
+    }
+    if (g_siteQueue.empty()) return;
+    auto p = g_siteQueue.front();
+    g_siteQueue.erase(g_siteQueue.begin());
+    std::vector<float> f = ClaimableFractions({p}, t.info->resourceRadius, t.info->resourceHigh);
+    int pct = f.empty() ? -1 : (int)std::floor(f[0] * 100.f + 0.5f);
+    float dx = p.first - cx, dy = p.second - cy;
+    if (!CameraTo(p.first, p.second, 0)) { Speak(L"Камера не дошла до места", true); return; }
+    POINT pt;
+    CursorToWindowCentre(pt);
+    g_siteLast = p;
+    std::wstring w = L"Место: доход " + std::to_wstring(pct) + L"%, " + Metres(std::hypot(dx, dy)) +
+                     (std::hypot(dx, dy) >= kUnitsPerMetre ? L", " + Direction(dx, dy) : L"") +
+                     L". Enter поставить, Shift+End следующее место";
+    Speak(w, true);
+    LogLine(L"placement: site -> " + w);
+}
+
+// The game's reason a building cannot stand at a point (gamethread.h BuildLegality).
+std::wstring LegalWords(int code) {
+    switch (code) {
+        case 0: return L"можно строить";
+        case 2: return L"строителю не пройти туда";
+        case 3: return L"слишком близко к ресурсам";
+        case 4: return L"место не разведано";
+        case 5: return L"земля неровная";
+        case 6: return L"запретная местность";
+        case 8: return L"мешают другие объекты";
+        case 9: return L"слишком далеко от нужного здания";
+        default: return L"игра не разрешает строить здесь";
+    }
+}
+
+// Enter while a building waits for placement (2026-11-27: on Gundabad and Durthang 13 clicks in a row
+// said "Не поставлено" and nothing told where it could stand). The game is asked first, the way its
+// own placement asks: when the camera's centre takes no building, the nearest point within 40 m that
+// does (rings 4 m apart) gets the camera and the click. False: not handled, the plain click goes on.
+bool PlaceAtLegal() {
+    uint32_t t = PendingPlace();
+    if (!t) return false;
+    float cx = 0, cy = 0;
+    CameraPosition(cx, cy);
+    std::vector<uint32_t> sel = Selection();
+    uint32_t builder = sel.empty() ? 0 : sel[0];
+    std::vector<int> here = BuildLegality(t, builder, 0.f, {{cx, cy}});
+    if (here.empty() || here[0] == 0) return false;
+    std::vector<std::pair<float, float>> pts;
+    for (float r = 40.f; r <= 400.f; r += 40.f) {
+        int n = (std::max)(8, (int)(6.2832f * r / 40.f));
+        for (int k = 0; k < n; ++k) pts.push_back({cx + r * std::cos(6.2832f * k / n), cy + r * std::sin(6.2832f * k / n)});
+    }
+    std::vector<int> codes = BuildLegality(t, builder, 0.f, pts);
+    size_t best = pts.size();
+    for (size_t i = 0; i < codes.size(); ++i)
+        if (codes[i] == 0) { best = i; break; }  // rings go outward: the first is the nearest
+    wchar_t b[160];
+    swprintf_s(b, L"placement: centre (%.0f, %.0f) code %d, %zu points asked, nearest legal %s", cx, cy, here[0], pts.size(),
+               best < pts.size() ? (std::to_wstring((int)pts[best].first) + L" " + std::to_wstring((int)pts[best].second)).c_str() : L"none");
+    LogLine(b);
+    if (codes.empty()) return false;
+    if (best == pts.size()) {
+        Speak(L"Здесь строить нельзя: " + LegalWords(here[0]) + L". В 40 метрах вокруг места тоже нет. Сдвиньте камеру или выберите другое здание.", true);
+        return true;
+    }
+    float x = pts[best].first, y = pts[best].second, dx = x - cx, dy = y - cy;
+    if (!CameraTo(x, y, 0)) { Speak(L"Камера не дошла до места", true); return true; }
+    POINT pt;
+    CursorToWindowCentre(pt);
+    Sleep(120);
+    ClickWindowCentre(false);
+    Sleep(350);
+    if (PendingPlace())
+        Speak(L"Не поставлено и рядом. Нажмите ещё раз или сдвиньте камеру.", true);
+    else
+        Speak(L"Поставлено рядом: " + Metres(std::hypot(dx, dy)) + L", " + Direction(dx, dy) + L". В центре " + LegalWords(here[0]) + L".", true);
+    return true;
+}
+
+// End while placing: whether the camera's centre takes the building, by the game's own check.
+std::wstring LegalHereWords(uint32_t t) {
+    float cx = 0, cy = 0;
+    CameraPosition(cx, cy);
+    std::vector<uint32_t> sel = Selection();
+    std::vector<int> here = BuildLegality(t, sel.empty() ? 0 : sel[0], 0.f, {{cx, cy}});
+    if (here.empty()) return L"";
+    return here[0] == 0 ? L". Здесь можно строить" : L". Здесь нельзя: " + LegalWords(here[0]) + L", Enter найдёт место рядом";
 }
 
 void WatchPlacement() {
@@ -1703,6 +2469,19 @@ void DescribeCurrent() {
         t = e->name;
         auto g = g_guides.find(UpperA(e->tmpl));
         if (g != g_guides.end() && !g->second.say.empty()) t += L". " + g->second.say;
+        std::wstring live = ObjTraceExplain(e->tmpl);  // the game's own answer, objtrace.cpp
+        if (!live.empty()) t += L". " + live;
+    }
+    else if (e->category == kTargets && e->group == "#C" && !e->objective.empty()) {
+        t = e->name;
+        auto g = g_guides.find(UpperA(e->objective));
+        if (g != g_guides.end() && !g->second.say.empty()) t += L". " + g->second.say;
+        std::wstring live = ObjTraceExplain(e->objective);
+        if (!live.empty()) t += L". " + live;
+    }
+    else if (e->category == kTargets && !e->group.empty()) {
+        std::wstring live = ObjTraceExplain(e->group);
+        t = e->name + (live.empty() ? L". Место для задания." : L". " + live);
     }
     else {
         const ObjectInfo* info = ObjectsDbFind(e->tmpl);
@@ -1937,6 +2716,24 @@ const Entry* NearestGuidePlace(const Scan& s, const std::string& tag) {
     return best;
 }
 
+// The place of an entry for Ctrl+Home, Ctrl+End and Alt+End: an objective (or a "сейчас" line with no
+// place) goes to its nearest guide place; a "сейчас" line the way to which is shut says why, as
+// Ctrl+Shift+End does (until the audit of 2026-11-27 night both said "У задания нет места на карте").
+// Null after saying why there is none.
+const Entry* PlaceOfEntry(const Scan& s, const Entry* e) {
+    if (e->placed) return e;
+    if (e->group == "#C" && e->blocked) { Speak(e->name, true); return nullptr; }
+    if (e->category == kObjectives || e->group == "#C") {
+        const Entry* p = NearestGuidePlace(s, e->tmpl);
+        // NextStep may name another objective's place: only for the old objectives list, not for a "сейчас"
+        // line, whose Ctrl+End then went to a place of another objective (audit 4).
+        if (!p && e->category == kObjectives) p = NextStep(s);
+        if (p && p->placed) return p;
+    }
+    Speak(e->group == "#C" ? L"У задания нет места на карте. Shift+Home: что ждёт игра" : L"У задания нет места на карте", true);
+    return nullptr;
+}
+
 // Ctrl+Home: camera and cursor to the current entry. Ctrl+End: also a right click on
 // it (the game's own order for the selected units: move, attack, enter, capture).
 // North pads hide behind the fortress from the tilted camera: a click there selects the
@@ -1980,12 +2777,7 @@ void AttackMoveCurrent() {
     const Entry* e = CurrentEntry(s);
     if (!e && g_category == kObjectives) e = NextStep(s);
     if (!e) { Speak(L"Нет объекта", true); return; }
-    if (!e->placed && e->category == kObjectives) {
-        const Entry* p = NearestGuidePlace(s, e->tmpl);
-        if (!p) p = NextStep(s);
-        if (p) e = p;
-    }
-    if (!e->placed) { Speak(L"У задания нет места на карте", true); return; }
+    if (!(e = PlaceOfEntry(s, e))) return;
     std::vector<uint32_t> sel = Selection();
     if (sel.empty()) { Speak(L"Ничего не выделено", true); return; }
     float x = e->x, y = e->y, z = e->z;
@@ -2000,18 +2792,15 @@ void AttackMoveCurrent() {
     Speak(L"С боем к: " + e->name + L", " + Metres(std::hypot(x - ux, y - uy)), true);
 }
 
+bool NoPathStep(uint32_t unit, float x, float y, float z, float& gx, float& gy, std::wstring& words);
+
 void CameraOrOrder(bool order) {
     bool resorted = false;
     Scan s = Refresh(false, resorted);
     const Entry* e = CurrentEntry(s);
     if (!e && g_category == kObjectives) e = NextStep(s);
     if (!e) { Speak(L"Нет объекта", true); return; }
-    if (!e->placed && e->category == kObjectives) {
-        const Entry* p = NearestGuidePlace(s, e->tmpl);
-        if (!p) p = NextStep(s);
-        if (p) e = p;
-    }
-    if (!e->placed) { Speak(L"У задания нет места на карте", true); return; }
+    if (!(e = PlaceOfEntry(s, e))) return;
     if (order && Selection().empty()) { Speak(L"Ничего не выделено", true); return; }
     float x = e->x, y = e->y, z = e->z;
     if (e->addr) ReadPosition(e->addr, x, y, z);
@@ -2032,9 +2821,67 @@ void CameraOrOrder(bool order) {
         Speak(sent ? L"Освободить: " + e->name : L"Приказ не прошёл", true);
         return;
     }
-    if (order && e->addr && !e->pickup && !IsMarker(e->tmpl) && AttackObject(e->addr, Selection())) {
+    // A building taken by its flag: the order goes to the flag (a right click there captures it); an
+    // attack on the building only breaks it.
+    if (order && e->linked && !(s.local && e->owner == s.local)) {
+        const Entry* best = nullptr;
+        float bd = 250.f * 250.f;  // Umbar: a Shipwright stood 157 from its flag (2026-11-28 23:23)
+        for (const Entry& f : s.entries) {
+            if (!f.flag) continue;
+            float d = (f.x - e->x) * (f.x - e->x) + (f.y - e->y) * (f.y - e->y);
+            if (d < bd) bd = d, best = &f;
+        }
+        if (best) {
+            LogLine(L"scanner: capture " + e->name + L" by its flag " + std::to_wstring(best->id));
+            e = best;
+            if (e->addr) ReadPosition(e->addr, x, y, z);
+            else x = e->x, y = e->y, z = e->z;
+            Speak(L"Захват флагом", false);
+        } else {
+            Speak(L"Флага у этой постройки не видно. Атака её только разрушит.", true);
+            return;
+        }
+    }
+    if (order && e->flag && !(s.local && e->owner == s.local)) {
+        // The selection's own "Capture Building" (Command_CaptureBuilding, NEED_TARGET_NEUTRAL_OBJECT)
+        // on the flag, without the mouse: the right click missed whenever the game had lost focus
+        // (it minimizes itself; Anfalas 2026-11-29 00:00, click at (-31920, -31986)). The command
+        // mode's aim on a flag was taken by the game the same way (0x412, Umbar 2026-11-28 23:30).
+        if (uint32_t button = CommandsButtonPointer("Command_CaptureBuilding"); button && e->addr) {
+            int r = IssuePowerAtObject(button, e->addr, x, y, z);
+            if (r >= 0x410 && r <= 0x412) {
+                Speak(L"Захват: " + e->name, true);
+                return;
+            }
+        }
+        // No such button on the selection, or the game refused it: the right click on the flag.
+    } else if (order && e->addr && !e->pickup && !IsMarker(e->tmpl) && AttackObject(e->addr, Selection())) {
         Speak(L"Атаковать: " + e->name, true);
         return;
+    }
+    // The game's own path check (gamethread.cpp PathExists) for a place or a unit, from the first
+    // selected unit with an AI; buildings stand on obstacle cells, which always answer no.
+    std::wstring pathWords;
+    if (order && e->kind != kBuildings) {
+        for (uint32_t o : Selection()) {
+            if (!Ptr(U32(o + 0x260))) continue;
+            // A place (no object) is asked with the ground 5 m around it too: a guide point on a statue
+            // or a fountain answers no by itself (PathNear; Rath Dinen's monuments, 2026-11-27).
+            int p = e->addr ? PathExists(o, x, y, z) : PathNear(o, x, y, z);
+            if (p == 0) pathWords = L"Игра говорит: пути туда нет. ";
+            wchar_t pb[160];
+            swprintf_s(pb, L"path: order to %s, game says %d, the mod's gates say %s", e->name.c_str(), p,
+                       e->blocked ? L"shut" : L"open");
+            LogLine(pb);
+            // No path, and a shut way whose opening place can be reached: go there instead.
+            float gx = 0, gy = 0;
+            std::wstring words;
+            if (p == 0 && NoPathStep(o, x, y, z, gx, gy, words) && DirectMove(gx, gy, z)) {
+                Speak(L"Пути туда пока нет, проход закрыт. Сначала: " + words + L". Иду туда.", true);
+                return;
+            }
+            break;
+        }
     }
     float before[2], after[2];
     CameraPosition(before[0], before[1]);
@@ -2063,11 +2910,11 @@ void CameraOrOrder(bool order) {
     // stopped by the cave cliffs 22 m from the end area, 2026-11-01 06:20 and 06:35). An
     // object keeps the right click, which means attack, enter or capture.
     if ((!e->addr || e->pickup || IsMarker(e->tmpl)) && DirectMove(x, y, z)) {
-        Speak(L"Идти: " + e->name, true);
+        Speak(pathWords + L"Идти: " + e->name, true);
         return;
     }
     RightClickWindowCentre();
-    Speak(L"Приказ: " + e->name, true);
+    Speak(pathWords + L"Приказ: " + e->name, true);
 }
 
 // Route walk (Ctrl+Shift+End): the selected units go through the guide places of the
@@ -2083,6 +2930,10 @@ struct RoutePoint {
     std::wstring name;   // for a road point: the place it leads to
     bool road = false;
     bool roadsTried = false;
+    std::string waitGate;  // an opening place: once there, wait until this shut area opens (upper case)
+    std::vector<std::string> waitScripts;  // a guide lead: once there, wait until none of them is active
+    bool opened = false;  // a stall here already asked for a lead or an opening place
+    int retries = 0;      // stalls here where the game said the way is open: the order given again (audit 4)
 };
 constexpr float kRoadLeg = 800.f, kRoadReach = 80.f;
 int g_threatBand = 0;  // 0 clear, 1 near, 2 close, 3 at the detection radius
@@ -2096,24 +2947,39 @@ int g_routeStalls = 0;
 DWORD g_routePaused = 0, g_routeTalkHold = 0;  // since when; 0 = not paused / not holding
 DWORD g_routeDanger = 0;                       // since when the unit stands for a patrol
 bool g_routePauseSaid = false;
+DWORD g_routeGateWait = 0;  // since when the route waits at an opening place for its way to open
+// The nearest the unit came to this leg's point, and whether a detour was told. Lighting the Beacons,
+// 2026-11-27 18:30-18:32: the game walked Pippin from the barracks round by the east (100 m off the fountain
+// guard, 87 m away at the start), the mod said nothing, and the player stopped the walk twice.
+float g_routeBest = 0;
+bool g_routeDetourSaid = false;
+// The walker is a hero the place names, among several selected: besides the group's order it is sent to the very
+// point (MoveObjectTo), since the group's formation left it outside small trigger areas (Paths of the Dead's
+// torches and braziers, 6-9 m across, 2026-11-27 19:27-19:30).
+bool g_routeHeroMove = false;
+
+void RouteStop(const std::wstring& why);
 
 void RouteLeg() {
     const RoutePoint& p = g_route[g_routeLeg];
     float ux, uy, uz;
     ReadPosition(g_routeUnit, ux, uy, uz);
+    g_routeBest = std::hypot(p.x - ux, p.y - uy);
+    g_routeDetourSaid = false;
     g_routeLastX = ux, g_routeLastY = uy;
     g_routeMoved = g_routeLegStart = GetTickCount();
     // 60 ms a unit: Frodo needed 200 s for 372 m with a detour and heard "Застрял" while walking
     // (log 2026-11-06 00:47:44). A unit that stands is caught by the 4 s check.
     g_routeLegLimit = 90000 + (DWORD)(60.f * std::hypot(p.x - ux, p.y - uy));
     bool ok = DirectMove(p.x, p.y, 0);
+    if (ok && g_routeHeroMove && !p.road) MoveObjectTo(g_routeUnit, p.x, p.y, 0);
     wchar_t b[200];
     swprintf_s(b, L"route: leg %zu of %zu, %s at (%.0f, %.0f) to (%.0f, %.0f) %s", g_routeLeg + 1, g_route.size(),
                NameOf(g_routeUnit).c_str(), ux, uy, p.x, p.y, ok ? L"ordered" : L"order REFUSED");
     LogLine(b + std::wstring(p.road ? L" road to " : L" ") + p.name);
     if (!ok) {
         Speak(L"Приказ не прошёл, маршрут остановлен", true);
-        g_route.clear();
+        RouteStop(L"the move order was refused");
     }
 }
 
@@ -2352,9 +3218,48 @@ std::vector<const Gate*> Blockers(const std::vector<Gate>& gates, const std::vec
     return out;
 }
 
+// Can a walk to the way's opening place open it now? The game's own evaluator answers through the
+// tracer of the scripts that lift it (objtrace ObjTraceGateStep, objscripts.txt "G" lines): when the
+// first place they wait for lies 40 m or more from every opening place of gates.txt, the story needs
+// that first (later: the tracer's words), and a walk to the opening place would only wait there.
+// Lighting the Beacons, 2026-11-27: "Minas Tirith - Sixth Level Gate - Passable" waits for Pippin at
+// Beregond AND the flags of Rath Dinen and the armour, so Bergil's hideouts are not open yet. Without
+// data, or when the openers wait for no walk (fights, timers), the old answer stands: true.
+bool GateOpensNow(const Gate& g, std::wstring* later) {
+    float x = 0, y = 0;
+    std::wstring w;
+    if (ObjTraceGateStep(g.area, x, y, w) != 1) return true;
+    if (InGate(g, x, y)) return true;
+    for (const auto& pt : g.go)
+        if (std::hypot(pt.first - x, pt.second - y) < 400.f) return true;
+    if (g.go.empty()) return true;
+    if (later) *later = w;
+    return false;
+}
+
 // Westfold, 2026-11-14: the captain stood in the keep, shut until six attacker teams fell, and the
 // route walked into the town wall. Each target a shut way cuts off is marked, and the place that
 // opens the way ("сначала: ...") goes into "цели" beside it, so the story is walked in its order.
+// Opening places an own unit stands at (within 15 m) are remembered as walked. Called by MarkShutWays and
+// once a second from ScannerTick: a route that reached one and walked on was missed between the
+// player's own looks at the lists.
+void MarkGateVisits(const Scan& s, const std::vector<std::string>& tags) {
+    if (tags.empty()) return;
+    std::string map = RoadsMapName(tags);
+    auto it = g_gates.find(map);
+    if (it == g_gates.end()) return;
+    const std::set<std::string>& shut = ShutAreasNow();
+    for (const Gate& g : it->second) {
+        if (!shut.count(g.area)) continue;
+        for (size_t i = 0; i < g.go.size(); ++i)
+            for (const Entry& e : s.entries)
+                if (e.addr && e.category == kMine && std::hypot(e.x - g.go[i].first, e.y - g.go[i].second) < 150.f) {
+                    g_gateVisited.insert(map + "#" + g.area + "#" + std::to_string(i));
+                    break;
+                }
+    }
+}
+
 void MarkShutWays(Scan& s, const std::vector<Objective>& objectives) {
     if (objectives.empty()) return;
     std::vector<std::string> tags;
@@ -2376,10 +3281,7 @@ void MarkShutWays(Scan& s, const std::vector<Objective>& objectives) {
         return false;
     };
     auto key = [&map](const Gate& g, size_t i) { return map + "#" + g.area + "#" + std::to_string(i); };
-    for (const Gate& g : it->second)
-        if (shut.count(g.area))
-            for (size_t i = 0; i < g.go.size(); ++i)
-                if (ownNear(g.go[i].first, g.go[i].second)) g_gateVisited.insert(key(g, i));
+    MarkGateVisits(s, tags);
     // The go point of a gate still to be walked to; when it is cut off by another shut gate, that
     // gate's point instead (Westfold: the keep's waves start inside the shut town centre).
     std::function<bool(const Gate*, int, const Gate*&, size_t&)> step = [&](const Gate* g, int depth, const Gate*& og, size_t& oi) {
@@ -2392,6 +3294,9 @@ void MarkShutWays(Scan& s, const std::vector<Objective>& objectives) {
             if (!g_gateVisited.count(key(*g, k))) break;
         }
         if (i == g->go.size()) return false;
+        // The game's tracer of the way's opening scripts says the story needs something else first:
+        // no walk to this opening place now (Lighting the Beacons' Sixth Level Gate, 2026-11-27).
+        if (!GateOpensNow(*g, nullptr)) return false;
         if (depth < 4)
             for (const Gate* b : Blockers(it->second, cuts, shut, g->go[i].first, g->go[i].second))
                 if (b != g && step(b, depth + 1, og, oi)) return true;
@@ -2421,7 +3326,9 @@ void MarkShutWays(Scan& s, const std::vector<Objective>& objectives) {
             for (const Step& st : steps) dup |= st.gate == og && st.from->group == e.group && st.from->tmpl == e.tmpl;
             if (!dup) steps.push_back({og, oi, &e});
         } else {
-            const std::wstring& w = b[0]->words;
+            std::wstring later;
+            GateOpensNow(*b[0], &later);
+            const std::wstring& w = later.empty() ? b[0]->words : later;
             e.name += w.empty() ? L", путь пока закрыт, он откроется по ходу миссии" : L", путь пока закрыт. Сначала: " + w;
         }
     }
@@ -2476,9 +3383,11 @@ void MarkShutWays(Scan& s, const std::vector<Objective>& objectives) {
 // The opening place listed for a target cut off by a shut way, nearest the unit.
 const Entry* GateStepFor(const Scan& s, const Entry& target, float ux, float uy) {
     const Entry* best = nullptr;
+    // A "сейчас" copy stands for its objective; the copies themselves are not looked at.
+    std::string group = target.group == "#C" ? UpperA(target.objective) : target.group;
     for (const Entry& e : s.entries) {
-        if (!e.gateStep || e.hidden) continue;
-        bool mine = (!target.group.empty() && e.group == target.group) || e.tmpl == target.tmpl ||
+        if (!e.gateStep || e.hidden || e.group == "#C") continue;
+        bool mine = (!group.empty() && e.group == group) || e.tmpl == target.tmpl ||
                     (target.category == kObjectives && e.group == UpperA(target.tmpl));
         if (mine && (!best || std::hypot(e.x - ux, e.y - uy) < std::hypot(best->x - ux, best->y - uy))) best = &e;
     }
@@ -2515,14 +3424,234 @@ std::wstring GateHint(float ux, float uy, float tx, float ty) {
                                : L"Проход закрыт. Похоже, сначала нужно: " + best->words + L"." + there;
 }
 
+// The game says there is no path from the unit to (tx, ty): which shut way is in between? The mod's
+// flood (gates.txt "@" lines) knows only the ways shut when the mission starts; the story shuts
+// many later. Lighting the Beacons, 2026-11-25 23:06: the Great Hall's way is shut by the intro
+// (HUMAN_IMPASSABLE_AREA) and opens only after Gandalf and Pippin stand in its approach; the mod
+// said "open", the game said no path, and Gandalf stalled at the wall. So the game decides: among
+// the shut ways of this map whose opening place the unit can walk to (PathExists), the one nearest
+// the target. False when none: then nothing the mod knows opens it. A way whose opening scripts the
+// game's tracer says need something else first is passed over (GateOpensNow); later gets the words of
+// what comes first for the nearest such way.
+bool GateForNoPath(uint32_t unit, float tx, float ty, float tz, const Gate*& gate, float& gx, float& gy,
+                   std::wstring* later = nullptr) {
+    gate = nullptr;
+    std::string map = RoadsMapName(ObjectiveTags());
+    auto it = g_gates.find(map);
+    if (it == g_gates.end()) return false;
+    std::set<std::string> shut = ShutAreas();
+    float best = 1e30f, bestLater = 1e30f;
+    for (const Gate& g : it->second) {
+        if (!shut.count(g.area)) continue;
+        float bx = (std::max)(g.x1, (std::min)(tx, g.x2)), by = (std::max)(g.y1, (std::min)(ty, g.y2));
+        float d = std::hypot(bx - tx, by - ty);
+        std::wstring first;
+        if (!GateOpensNow(g, &first)) {
+            if (later && d < bestLater) bestLater = d, *later = first;
+            // Asked every 5 s per objective while "сейчас" lists it: logged once a minute per way.
+            static std::map<std::string, DWORD> said;
+            auto st = said.find(g.area);
+            if (st == said.end() || GetTickCount() - st->second > 60000) {
+                said[g.area] = GetTickCount();
+                LogLine(L"path: shut " + Widen(g.area.c_str()) + L" opens only later, first: " + first);
+            }
+            continue;
+        }
+        // The opening place MarkShutWays lists: the first one outside the area not walked to yet, the last
+        // when all were (audit 2026-11-27 night: this took the first one always, so a stall after it sent
+        // the hero back there to wait 3 minutes).
+        size_t pick = g.go.size();
+        for (size_t k = 0; k < g.go.size(); ++k) {
+            if (InGate(g, g.go[k].first, g.go[k].second)) continue;
+            pick = k;
+            if (!g_gateVisited.count(map + "#" + g.area + "#" + std::to_string(k))) break;
+        }
+        if (pick == g.go.size()) continue;
+        const auto& pt = g.go[pick];
+        int p = PathNear(unit, pt.first, pt.second, tz);
+        wchar_t b[200];
+        swprintf_s(b, L"path: shut %S, opening place %zu (%.0f, %.0f): game says %d, %.0f from the target", g.area.c_str(), pick,
+                   pt.first, pt.second, p, d);
+        LogLine(b);
+        if (p == 1 && d < best) best = d, gate = &g, gx = pt.first, gy = pt.second;
+    }
+    return gate != nullptr;
+}
+
+std::wstring GateStepWords(const Gate& g) {
+    return g.words.empty() ? std::wstring(L"дойти до места, где откроется проход") : g.words;
+}
+
+// Whether any open objective's guide has a lead to a place near (x, y) whose script still waits:
+// no game call, so a route asks the path check only where a lead could help. Only objectives shown and
+// not done: a finished one's door script that never fired held its lead (audit 2026-11-27).
+// The guides whose leads count now: the open objectives', and the [PRE:] story sections of the ones not
+// shown yet, whose places "дальше по сюжету" lists (26 leads of those sections were never used, audit
+// 2026-11-27 night: Pelargir's water gate and bridge levers before Objective05_RotK).
+std::vector<const Guide*> LeadGuides() {
+    std::vector<const Guide*> out;
+    for (const Objective& o : ReadObjectives()) {
+        if (o.done) continue;
+        auto g = g_guides.find(UpperA(o.shown ? o.tag : "PRE:" + o.tag));
+        if (g != g_guides.end()) out.push_back(&g->second);
+    }
+    return out;
+}
+
+bool HasLeadNear(float x, float y) {
+    for (const Guide* g : LeadGuides())
+        for (const GuidePlace& l : g->leads)
+            if (l.forSet && std::hypot(l.forX - x, l.forY - y) <= 150.f && AnyScriptLive(l.scripts)) return true;
+    return false;
+}
+
+// A guide's lead to the place at (x, y), its script still waiting (a fired door script: the door is
+// open) and walkable for the unit by the game's check.
+const GuidePlace* LeadFor(uint32_t unit, float x, float y, float z) {
+    for (const Guide* gd : LeadGuides()) {
+        for (const GuidePlace& l : gd->leads) {
+            if (!l.forSet || std::hypot(l.forX - x, l.forY - y) > 150.f || !AnyScriptLive(l.scripts)) continue;
+            int p = PathNear(unit, l.x, l.y, z);
+            wchar_t b[200];
+            swprintf_s(b, L"path: lead %s (%.0f, %.0f): game says %d", l.words.c_str(), l.x, l.y, p);
+            LogLine(b);
+            if (p == 1) return &l;
+        }
+    }
+    return nullptr;
+}
+
+int OpeningFor(uint32_t unit, float tx, float ty, float& gx, float& gy, std::wstring& words, std::wstring& later) {
+    struct Kept {
+        DWORD at = 0;
+        int r = 0;
+        float x = 0, y = 0;
+        std::wstring words, later;
+    };
+    static std::map<std::tuple<uint32_t, int, int>, Kept> cache;
+    auto key = std::make_tuple(unit, (int)tx, (int)ty);
+    auto it = cache.find(key);
+    if (it == cache.end() || GetTickCount() - it->second.at > 5000) {
+        Kept k;
+        k.at = GetTickCount();
+        float ux, uy, uz;
+        ReadPosition(unit, ux, uy, uz);
+        const Gate* g = nullptr;
+        if (GateForNoPath(unit, tx, ty, uz, g, k.x, k.y, &k.later)) k.r = 1, k.words = GateStepWords(*g);
+        else if (!k.later.empty()) k.r = 2;
+        if (cache.size() > 500) cache.clear();
+        it = cache.insert_or_assign(key, k).first;
+    }
+    gx = it->second.x, gy = it->second.y;
+    words = it->second.words;
+    later = it->second.later;
+    return it->second.r;
+}
+
+bool NoPathStep(uint32_t unit, float x, float y, float z, float& gx, float& gy, std::wstring& words) {
+    if (const GuidePlace* l = LeadFor(unit, x, y, z)) {
+        gx = l->x, gy = l->y;
+        words = l->words;
+        return true;
+    }
+    const Gate* g = nullptr;
+    if (!GateForNoPath(unit, x, y, z, g, gx, gy)) return false;
+    words = GateStepWords(*g);
+    return true;
+}
+
+// Re-entry of an "entered the area" step the game did not count (ReentryNeeded): the objective the route
+// serves, and a check 3 s after it arrives, repeated every 2 s for 30 s while a line plays.
+std::string g_routeObjective;
+DWORD g_reentryAt = 0, g_reentryUntil = 0;
+std::string g_reentryTag;
+uint32_t g_reentryUnit = 0;
+std::map<std::string, int> g_reentryTries;  // "TAG#x,y" -> re-entries made (2 at most)
+
 void RouteStop(const std::wstring& why) {
+    g_routeGateWait = 0;
     g_route.clear();
     g_routePaused = g_routeTalkHold = g_routeDanger = 0;
+    g_reentryAt = 0;  // the player stopped it, or a new game: no walk of the mod's own afterwards
     LogLine(L"route: stopped, " + why);
 }
 
+// Out of the area to a point the unit can walk to just beyond its reach (the side it stands on first), then
+// back to the area's point. False when none is needed, none can be walked to, or two were made already.
+bool StartReentry(const std::string& tag, uint32_t unit) {
+    ObjTraceStepInfo st;
+    if (!ReentryNeeded(tag, unit, st)) return false;
+    std::string key = UpperA(tag) + "#" + std::to_string((int)st.x) + "," + std::to_string((int)st.y);
+    if (g_reentryTries[key] >= 2) {
+        LogLine(L"route: re-entry given up after 2 tries: " + st.words);
+        return false;
+    }
+    float ux, uy, uz;
+    ReadPosition(unit, ux, uy, uz);
+    float out = (st.reach > 0 ? st.reach : 100.f) + 100.f;
+    float base = std::atan2(uy - st.y, ux - st.x);
+    std::vector<std::pair<float, float>> cand;
+    for (int k = 0; k < 8; ++k) {
+        float a = base + ((k % 2) ? 1.f : -1.f) * (float)((k + 1) / 2) * 0.7854f;
+        cand.push_back({st.x + out * std::cos(a), st.y + out * std::sin(a)});
+    }
+    std::vector<int> r = PathNearMany(unit, cand, uz);
+    size_t pick = cand.size();
+    for (size_t i = 0; i < cand.size() && i < r.size(); ++i)
+        if (r[i] == 1) { pick = i; break; }
+    if (pick == cand.size()) {
+        LogLine(L"route: re-entry, no point outside the area can be walked to: " + st.words);
+        return false;
+    }
+    ++g_reentryTries[key];
+    g_route = {RoutePoint{cand[pick].first, cand[pick].second, L"шаг из зоны"}, RoutePoint{st.x, st.y, st.words}};
+    g_routeHeroMove = true;  // this very unit has to cross the area's edge
+    g_routeTag.clear();
+    g_routeObjective = tag;
+    g_routeLeg = 0;
+    g_routeUnit = unit;
+    g_routeStalls = 0;
+    g_routeGateWait = 0;
+    g_routePaused = g_routeTalkHold = g_routeDanger = 0;
+    wchar_t b[160];
+    swprintf_s(b, L"route: re-entry %d, out to (%.0f, %.0f), in to (%.0f, %.0f): ", g_reentryTries[key], cand[pick].first,
+               cand[pick].second, st.x, st.y);
+    LogLine(b + st.words);
+    Speak(L"Игра не засчитала вход в зону. Выхожу из неё и вхожу снова.", true);
+    RouteLeg();
+    return true;
+}
+
+// From ScannerTick: after a route reached its place, whether the game counted the entry.
+void ReentryTick() {
+    if (!g_reentryAt || !g_route.empty()) return;
+    DWORD now = GetTickCount();
+    if ((int)(now - g_reentryAt) < 0) return;
+    if ((int)(now - g_reentryUntil) > 0 || !IsObject(g_reentryUnit)) { g_reentryAt = 0; return; }
+    g_reentryAt = now + 2000;
+    std::vector<uint32_t> sel = Selection();
+    if (std::find(sel.begin(), sel.end(), g_reentryUnit) == sel.end()) return;  // a scene holds the selection
+    ObjTraceStepInfo st;
+    if (!ObjTraceStepFull(g_reentryTag, st) || !st.enter) { g_reentryAt = 0; return; }  // counted: the step moved on
+    float ux, uy, uz;
+    ReadPosition(g_reentryUnit, ux, uy, uz);
+    if (std::hypot(ux - st.x, uy - st.y) > (st.reach > 0 ? st.reach : 100.f) + 30.f) { g_reentryAt = 0; return; }
+    if (!st.alone) return;  // a line plays ("Speech - Stop"): asked again in 2 s
+    g_reentryAt = 0;
+    StartReentry(g_reentryTag, g_reentryUnit);
+}
+
 void RouteStart() {
+    // Said after the route's own words (they interrupt speech), when the game knows no path.
+    struct NoPathWord {
+        bool on = false;
+        ~NoPathWord() { if (on) Speak(L"Игра говорит: пути туда сейчас нет.", false); }
+    } noPath;
     if (!g_route.empty()) { RouteStop(L"by the player"); Speak(L"Маршрут остановлен", true); return; }
+    // A wait of an earlier route left over (a game loaded while it stood at a door) would end this
+    // route's first wait at once.
+    g_routeGateWait = 0;
+    g_routePaused = g_routeTalkHold = g_routeDanger = 0;
     GetAsyncKeyState('S');  // an S pressed before this walk does not end it
     bool resorted = false;
     Scan s = Refresh(false, resorted);
@@ -2531,14 +3660,57 @@ void RouteStart() {
     if (!e) { Speak(L"Нет места для маршрута", true); return; }
     // An objective (category "задания") walks all its guide places; a guide place walks the
     // places of its objective up to itself.
-    bool objective = !e->placed && e->category == kObjectives;
+    if (e->group == "#C" && e->blocked && !e->placed) { Speak(e->name, true); return; }
+    // A "сейчас" entry with no place is its objective: its places are walked the same way.
+    bool objective = !e->placed && (e->category == kObjectives || e->group == "#C");
     if (e->attack || e->hide) { CameraOrOrder(true); return; }  // it stands still: the order walks there
     bool guidePlace = strcmp(e->nameSource, "guides.ini") == 0 && !e->addr;  // not an objective's object
     if (!e->placed && !objective) { Speak(L"Нет места для маршрута", true); return; }
     std::vector<uint32_t> sel = Selection();
     if (sel.empty()) { Speak(L"Ничего не выделено", true); return; }
+    // The walker: the hero the place names when it is selected (the game tests that one), else the first selected.
+    uint32_t walker = HeroFor(e->name, sel);
+    g_routeHeroMove = walker && sel.size() > 1;
+    if (!walker) walker = sel[0];
     float ux, uy, uz;
-    ReadPosition(sel[0], ux, uy, uz);
+    ReadPosition(walker, ux, uy, uz);
+    // An objective's object the game lets the selection attack (an enemy's: the Barrows' spell stones, Rath
+    // Dinen's moss) is attacked, as Ctrl+End does: the walk to the moss stopped beside it and nothing happened
+    // (2026-11-27 19:1x; the moss is NOT_AUTOACQUIRABLE). The game's own check decides (AbleToAttack); a
+    // friendly one is walked to as before.
+    if (e->addr && !e->pickup && e->category == kTargets && !e->group.empty() && !IsMarker(e->tmpl) &&
+        !strcmp(e->nameSource, "guides.ini") && e->owner != s.local && AttackObject(e->addr, sel)) {
+        Speak(L"Атаковать: " + e->name, true);
+        return;
+    }
+    // The objective this walk serves: a hero standing in an "entered" area the game did not count walks out
+    // and in again instead (Bergil's third hideout, 2026-11-27 19:10), and the check after arrival asks it.
+    g_routeObjective = e->group == "#C" ? e->objective
+                       : !e->group.empty() && e->group[0] != '#' ? e->group
+                       : guidePlace || objective ? e->tmpl
+                                                 : std::string();
+    if (StartReentry(g_routeObjective, walker)) return;
+    // The game's own path check (gamethread.cpp PathExists) beside the mod's gates.txt answer, for a
+    // unit or object as the target (places are asked one by one below); a "no" is told.
+    uint32_t pathUnit = PathUnit(s);
+    const Gate* noPathGate = nullptr;
+    float gateX = 0, gateY = 0;
+    std::wstring laterWords;
+    const GuidePlace* objectLead = nullptr;  // a character behind a door: the door's lead goes first
+    if (e->placed && e->addr && e->kind != kBuildings && pathUnit) {
+        int p = PathExists(pathUnit, e->x, e->y, e->z);
+        wchar_t pb[200];
+        swprintf_s(pb, L"path: route to %s, game says %d, the mod's gates say %s", e->name.c_str(), p, e->blocked ? L"shut" : L"open");
+        LogLine(pb);
+        // Until the audit of 2026-11-27 night this only logged "the lead goes first" and walked straight
+        // at the character; the stall 4 s later found the lead.
+        if (p == 0 && (objectLead = LeadFor(pathUnit, e->x, e->y, uz)) != nullptr)
+            LogLine(L"route: no path, the guide's lead goes first");
+        else if (p == 0 && !e->blocked && GateForNoPath(pathUnit, e->x, e->y, e->z, noPathGate, gateX, gateY, &laterWords))
+            LogLine(L"route: no path, opening place first: " + GateStepWords(*noPathGate));
+        else if (p == 0)
+            noPath.on = true;
+    }
     std::string tag = (objective || guidePlace) ? e->tmpl : std::string();
     auto g = tag.empty() ? g_guides.end() : g_guides.find(UpperA(tag));
     // A hand-written map path is walked at once, the way the mission's scripts move their
@@ -2552,8 +3724,13 @@ void RouteStart() {
     std::vector<const Entry*> places;
     if (objective || guidePlace) {
         uint32_t last = objective ? 0xFF : (e->id & 0xFF);
+        // "сейчас" on the place the game's tracer waits for now: that place alone, not the guide's
+        // earlier places (the story may have passed them, as the tracer read).
+        uint32_t first = e->group == "#C" && e->live ? (e->id & 0xFF) : 0;
         for (const Entry& o : s.entries)
-            if (!o.hidden && strcmp(o.nameSource, "guides.ini") == 0 && o.tmpl == tag && (o.id & 0xFF) <= last) places.push_back(&o);
+            if (!o.hidden && o.group != "#C" && strcmp(o.nameSource, "guides.ini") == 0 && o.tmpl == tag && (o.id & 0xFF) <= last &&
+                (o.id & 0xFF) >= first)
+                places.push_back(&o);
         std::sort(places.begin(), places.end(), [](const Entry* a, const Entry* b) { return (a->id & 0xFF) < (b->id & 0xFF); });
         // Start at the place nearest to the unit: the ones before it are behind.
         size_t from = 0;
@@ -2607,22 +3784,102 @@ void RouteStart() {
         return;
     }
     std::vector<RoutePoint> route;
-    for (const Entry* p : places) {
+    int skipped = 0;
+    for (size_t i = 0; i < places.size(); ++i) {
+        const Entry* p = places[i];
+        bool lastPlace = i + 1 == places.size();
         float x = p->x, y = p->y, z;
         if (p->addr) ReadPosition(p->addr, x, y, z);
+        // A place the game says no walk reaches (PathNear: the point or the ground 5 m around it): its
+        // guide lead first (the door's trigger), and the route waits there until the lead's script has
+        // fired (the door opened). For the last place, else a shut way whose opening the game waits for
+        // now, and the route waits there until it opens. An earlier place with neither is left out: the
+        // walk stalled 4 s at each before (audit 2026-11-27), and "сейчас" had passed it over already.
+        if (pathUnit && !p->addr && !p->gateStep && PlaceReachable(s, x, y) == 0) {
+            const GuidePlace* l = HasLeadNear(x, y) ? LeadFor(pathUnit, x, y, uz) : nullptr;
+            const Gate* gt = nullptr;
+            float gx = 0, gy = 0;
+            if (l) {
+                RoutePoint lp{l->x, l->y, L"сначала: " + l->words};
+                lp.waitScripts = l->scripts;
+                route.push_back(lp);
+                closed = L"Прямого пути нет, сначала открываем проход. ";
+            } else if (!lastPlace) {
+                LogLine(L"route: left out, no path: " + p->name);
+                ++skipped;
+                continue;
+            } else if (GateForNoPath(pathUnit, x, y, uz, gt, gx, gy, &laterWords)) {
+                RoutePoint gp{gx, gy, L"сначала: " + GateStepWords(*gt)};
+                gp.waitGate = gt->area;
+                route.push_back(gp);
+                closed = L"Прямого пути к цели нет, проход закрыт. ";
+                LogLine(L"route: no path, opening place first: " + GateStepWords(*gt));
+            } else {
+                noPath.on = true;
+            }
+        }
         route.push_back({x, y, p->name});
+    }
+    if (noPath.on && !laterWords.empty()) {
+        // The way opens only after another part of the story: no walk into the wall.
+        noPath.on = false;
+        Speak(e->name + L". Пока не дойти: путь закрыт, сначала " + laterWords + L".", true);
+        LogLine(L"route: not started, the way opens later; first: " + laterWords);
+        return;
+    }
+    if (skipped) LogLine(L"route: " + std::to_wstring(skipped) + L" earlier places left out, no path now");
+    if (noPathGate) {
+        RoutePoint first{gateX, gateY, L"сначала: " + GateStepWords(*noPathGate)};
+        first.waitGate = noPathGate->area;
+        route.insert(route.begin(), first);
+        closed = L"Прямого пути к цели нет, проход закрыт. ";
+        noPath.on = false;
+    }
+    if (objectLead && !e->blocked) {
+        RoutePoint lp{objectLead->x, objectLead->y, L"сначала: " + objectLead->words};
+        lp.waitScripts = objectLead->scripts;
+        route.insert(route.begin(), lp);
+        closed = L"Прямого пути нет, сначала открываем проход. ";
     }
     size_t roadPoints = 0;
     g_route = WithRoads(route, ux, uy, roadPoints);
     g_routeTag = tag;
     g_routeLeg = 0;
-    g_routeUnit = sel[0];
+    g_routeUnit = walker;
     g_routeStalls = 0;
     // "Gladden, Defence Area (для Elendur)": the script tests that hero, another unit does nothing there.
+    // "(для Gandalf и Pippin вместе)": the script waits for all of them in the area; each one not
+    // selected is named, since the route walks only the selection.
     std::wstring warn;
-    size_t who = route[0].name.find(L"(для ");
-    if (who != std::wstring::npos && route[0].name.find(NameOf(sel[0]), who) == std::wstring::npos)
-        warn = L" Точка для другого героя: " + route[0].name.substr(who + 5, route[0].name.size() - who - 6) + L".";
+    // The first point that names its heroes: an opening place put first ("сначала: ...") names none, and the
+    // heroes of the place behind it went unchecked (audit 3).
+    const std::wstring* forName = &route[0].name;
+    for (const RoutePoint& rp : route)
+        if (rp.name.find(L"(для ") != std::wstring::npos) { forName = &rp.name; break; }
+    size_t who = forName->find(L"(для ");
+    size_t whoEnd = who == std::wstring::npos ? who : forName->find(L')', who);
+    if (who != std::wstring::npos && whoEnd != std::wstring::npos) {
+        std::wstring list = forName->substr(who + 5, whoEnd - who - 5);
+        bool together = false;
+        if (list.size() > 7 && list.compare(list.size() - 7, 7, L" вместе") == 0) list.resize(list.size() - 7), together = true;
+        std::vector<std::wstring> heroes;
+        for (size_t from = 0;;) {
+            size_t a = list.find(L", ", from), b = list.find(L" и ", from);
+            size_t cut = (std::min)(a, b);
+            heroes.push_back(list.substr(from, cut == std::wstring::npos ? cut : cut - from));
+            if (cut == std::wstring::npos) break;
+            from = cut + (cut == a ? 2 : 3);
+        }
+        std::wstring selNames;
+        for (uint32_t o : sel) selNames += NameOf(o) + L"|";
+        std::wstring missing;
+        for (const std::wstring& h : heroes)
+            if (!h.empty() && h != L"всех героев" && selNames.find(h) == std::wstring::npos) missing += (missing.empty() ? L"" : L", ") + h;
+        if (!missing.empty() && together)
+            warn = L" Нужны вместе, выделите и их: " + missing + L".";
+        else if (!missing.empty() && heroes.size() == 1)
+            warn = L" Точка для другого героя: " + missing + L".";
+    }
     Speak(closed + L"Маршрут, точек: " + std::to_wstring(route.size()) + (roadPoints ? L". По дорогам карты" : L"") +
               L". Иду к: " + g_route[0].name + L"." + warn, true);
     RouteLeg();
@@ -2698,11 +3955,105 @@ void RouteTick() {
         g_routeMoved = now;
     }
     bool reached = d < (p.road ? kRoadReach : 30.f);
+    // The game's path goes round (a wall between): said once per leg when the unit is 10 m farther from the
+    // point than it has been, so a walk away from the place is not taken for a wrong one.
+    // Walks to a lead or an opening place too (audit 4: the walk from Rath Dinen to Beregond went round, 18:55).
+    if (!p.road && !g_routeGateWait) {
+        if (d < g_routeBest) g_routeBest = d;
+        else if (!g_routeDetourSaid && d > g_routeBest + 100.f) {
+            g_routeDetourSaid = true;
+            LogLine(L"route: detour, " + std::to_wstring((int)d) + L" units from " + p.name + L", nearest was " +
+                    std::to_wstring((int)g_routeBest));
+            Speak(L"Игра ведёт в обход. До точки " + Metres(d) + L", " + Direction(p.x - ux, p.y - uy), false);
+        }
+    }
+    // A unit that stops within 8 m of a place is there: the place is a point inside a trigger area, and
+    // the scene the area starts, or a statue on the point, stops it short. Lighting the Beacons,
+    // 2026-11-27 17:32: Pippin stood 6.6 m from "Speech, Fountain Guard1", the speech played, and the
+    // route said "Застрял ... возможно, проход закрыт".
+    if (!reached && !p.road && d < 80.f && now - g_routeMoved > 4000) {
+        reached = true;
+        LogLine(L"route: stopped within 8 m of " + p.name + L", counts as reached");
+    }
     // A road point the unit has already passed (it is nearer the next point than the road
     // point itself) counts as reached: no walking back to it.
     if (p.road && !reached && g_routeLeg + 1 < g_route.size()) {
         const RoutePoint& q = g_route[g_routeLeg + 1];
         reached = std::hypot(q.x - ux, q.y - uy) < std::hypot(q.x - p.x, q.y - p.y);
+    }
+    // While the route waits at a lead or an opening place, the game's path check to the next place
+    // says when the way is open (every 2 s): the script may not read as fired (never seen on after a
+    // load), or the scene may lift the way by another script (audit 2026-11-27).
+    auto nextOpen = [&]() {
+        static DWORD asked = 0;
+        if (now - asked < 2000) return false;
+        asked = now;
+        size_t k = g_routeLeg + 1;
+        while (k < g_route.size() && g_route[k].road) ++k;
+        if (k >= g_route.size()) return false;
+        // PathNear: a place on a statue answers no by itself, and the wait went on its full 90 s / 3 min.
+        bool open = PathNear(g_routeUnit, g_route[k].x, g_route[k].y, uz) == 1;
+        if (open) LogLine(L"route: the game says the way to " + g_route[k].name + L" is open now");
+        return open;
+    };
+    // A guide lead: stand there until its script has fired (Lighting the Beacons: both heroes in the
+    // approach, then "Throne Room - Trigger Door" opens the door), 90 s at most.
+    if (!p.waitScripts.empty() && (reached || g_routeGateWait)) {
+        if (!g_routeGateWait) {
+            g_routeGateWait = now;
+            LogLine(L"route: at a lead, waiting for its script");
+        }
+        bool fired = !AnyScriptLive(p.waitScripts) || nextOpen();
+        if (!fired && now - g_routeGateWait < 90000) {
+            g_routeMoved = g_routeLegStart = now;
+            return;
+        }
+        g_routeGateWait = 0;
+        if (!fired) {
+            std::wstring name = p.name;  // RouteStop clears g_route, which p refers into (audit 3)
+            RouteStop(L"the lead's script did not fire in 90 s");
+            Speak(L"Проход не открылся. Проверьте, все ли нужные герои стоят здесь: " + name, true);
+            return;
+        }
+        LogLine(L"route: the lead's script fired");
+        if (++g_routeLeg >= g_route.size()) {
+            RouteStop(L"finished at a lead");
+            Speak(L"Проход открыт.", true);
+            return;
+        }
+        Speak(L"Проход открыт. Дальше: " + g_route[g_routeLeg].name, true);
+        RouteLeg();
+        return;
+    }
+    // An opening place: stand there until the way opens (its scene plays, the script lifts the shut
+    // area), then walk on. Three minutes at most.
+    if (!p.waitGate.empty() && (reached || g_routeGateWait)) {
+        bool open = !ShutAreas().count(p.waitGate) || nextOpen();
+        if (!g_routeGateWait) {
+            g_routeGateWait = now;
+            LogLine(L"route: at the opening place of " + Widen(p.waitGate.c_str()) + L", waiting for it to open");
+            // Not when it is open already: "Жду" was queued and cut at once by "Проход открылся" (18:59:38).
+            if (!open) Speak(L"На месте. Жду, пока откроется проход.", false);
+        }
+        if (!open && now - g_routeGateWait < 180000) {
+            g_routeMoved = g_routeLegStart = now;
+            return;
+        }
+        g_routeGateWait = 0;
+        if (!open) {
+            RouteStop(L"the way did not open in 3 minutes");
+            Speak(L"Проход не открылся за 3 минуты. Посмотрите цели: возможно, нужно ещё что-то сделать здесь.", true);
+            return;
+        }
+        LogLine(L"route: " + Widen(p.waitGate.c_str()) + L" opened");
+        if (++g_routeLeg >= g_route.size()) {
+            RouteStop(L"finished at an opening place");
+            Speak(L"Проход открылся.", true);
+            return;
+        }
+        Speak(L"Проход открылся. Дальше: " + g_route[g_routeLeg].name, true);
+        RouteLeg();
+        return;
     }
     bool stalled = !reached && now - g_routeMoved > 4000;
     if (!reached && !stalled && now - g_routeLegStart < g_routeLegLimit) return;
@@ -2721,6 +4072,65 @@ void RouteTick() {
             ++g_routeLeg;
         }
         RouteLeg();
+        return;
+    }
+    // A stall where the game says no walk gets there: what opens the way, asked now (a lead of the guide,
+    // else a shut way whose opening the game waits for now), goes in before this leg once.
+    // PathNear, as RouteStart asks: the exact point of a place on a statue said no and sent the walk to a
+    // wrong opening place (audit 2026-11-27 night).
+    int pathNow = reached ? 1 : PathNear(g_routeUnit, p.x, p.y, uz);
+    if (!reached && !p.opened && p.waitScripts.empty() && p.waitGate.empty() && pathNow == 0) {
+        g_route[g_routeLeg].opened = true;
+        RoutePoint first{0, 0, L""};
+        bool found = false;
+        if (const GuidePlace* l = LeadFor(g_routeUnit, p.x, p.y, uz)) {
+            first = RoutePoint{l->x, l->y, L"сначала: " + l->words};
+            first.waitScripts = l->scripts;
+            found = true;
+        } else {
+            const Gate* gt = nullptr;
+            float gx = 0, gy = 0;
+            std::wstring later;
+            if (GateForNoPath(g_routeUnit, p.x, p.y, uz, gt, gx, gy, &later)) {
+                first = RoutePoint{gx, gy, L"сначала: " + GateStepWords(*gt)};
+                first.waitGate = gt->area;
+                found = true;
+            } else if (!later.empty()) {
+                std::wstring name = p.name;  // RouteStop clears g_route, which p refers into (audit 3)
+                RouteStop(L"stalled, the way opens later");
+                Speak(L"Застрял: путь к " + name + L" закрыт. Сначала " + later + L".", true);
+                return;
+            }
+        }
+        if (found) {
+            std::wstring name = p.name;
+            g_route.insert(g_route.begin() + g_routeLeg, first);
+            LogLine(L"route: stalled with no path, " + first.name + L" first");
+            Speak(L"Прохода к " + name + L" нет. Иду " + first.name, true);
+            RouteLeg();
+            return;
+        }
+    }
+    // A stall where the game says the way is open: a scene, a speech or a crowd held the unit. The order is
+    // given again, twice at most per point. Lighting the Beacons, 2026-11-27: Pippin stood 32 m from HoS
+    // Monument 01 while the House of the Stewards' entrance scene played (18:53:27) and the route ended;
+    // he stood 292 m short of Beregond's opening place (18:56:24) and the route went on to Bergil behind
+    // the shut Sixth Level Gate. Both times the next press walked there (audit 4).
+    if (!reached && pathNow != 0 && g_route[g_routeLeg].retries < 2) {
+        int n = ++g_route[g_routeLeg].retries;
+        wchar_t rb[160];
+        swprintf_s(rb, L"route: stalled with a path (game says %d), order %d again", pathNow, n);
+        LogLine(rb);
+        if (n == 2) Speak(L"Стою. Пробую ещё раз: " + p.name, false);
+        RouteLeg();
+        return;
+    }
+    // A lead or an opening place not reached: the places after it lie behind the shut way, and walking on
+    // only meets the wall (18:56:24). The route stops there.
+    if (!reached && (!p.waitScripts.empty() || !p.waitGate.empty())) {
+        std::wstring name = p.name;  // RouteStop clears g_route, which p refers into
+        RouteStop(L"the lead or opening place was not reached");
+        Speak(L"Не дошёл: " + name + L", " + Metres(d) + L". Маршрут остановлен, дальше путь закрыт.", true);
         return;
     }
     if (!reached && !p.roadsTried) {
@@ -2750,13 +4160,26 @@ void RouteTick() {
     }
     std::wstring say = reached ? L"" : L"Застрял у точки " + p.name + L", " + std::to_wstring((int)std::lround(d / kUnitsPerMetre)) + L" м. ";
     if (++g_routeLeg >= g_route.size()) {
+        // p refers into g_route: its point is copied before the clear (it was read after it, audit 3).
+        const float px = p.x, py = p.y;
         g_route.clear();
         LogLine(L"route: finished");
+        // Did the game count the entry? Asked 3 s on (ReentryTick), while the unit stays in the area.
+        if (reached && !g_routeObjective.empty()) {
+            g_reentryTag = g_routeObjective;
+            g_reentryUnit = g_routeUnit;
+            g_reentryAt = now + 3000;
+            g_reentryUntil = now + 30000;
+        }
         // No map path here any more: it walks a unit through walls the mission keeps shut. Twice it
         // broke a story (Bilbo out of the cave 01:13:16, past the cocoons 01:51:44). A stall that
         // ends a route is usually such a wall.
-        std::wstring hint = reached ? L"" : GateHint(ux, uy, p.x, p.y);
-        if (hint.empty()) hint = L"Цель не достигнута. Возможно, проход закрыт: нужно сперва сделать что-то другое.";
+        // A shut way is guessed only when the game's path check says no walk gets there.
+        int path = pathNow;  // asked above for this very point
+        std::wstring hint = reached || path == 1 ? L"" : GateHint(ux, uy, px, py);
+        if (hint.empty())
+            hint = path == 1 ? L"Цель не достигнута, хотя путь туда есть: возможно, мешают другие отряды или идёт сцена."
+                             : L"Цель не достигнута. Возможно, проход закрыт: нужно сперва сделать что-то другое.";
         Speak(say + (reached ? L"Маршрут пройден" : hint), true);
         return;
     }
@@ -2816,7 +4239,7 @@ void StealthTick() {
     }
     g_threatBand = band;
     g_threatLast = d;
-    if (!g_route.empty() && !g_routeDanger && band >= 2 && closing && g_routeUnit == sel[0]) {
+    if (!g_route.empty() && !g_routeDanger && band >= 2 && closing && std::find(sel.begin(), sel.end(), g_routeUnit) != sel.end()) {
         g_routeDanger = now;
         DirectMove(ux, uy, uz);
         LogLine(L"route: stopped for a patrol");
@@ -2975,7 +4398,9 @@ void WatchPickups(const std::vector<Objective>& obj) {
     // said its number ("Готово: могильник 2 из 5" for the first, log 2026-11-08 02:13:49).
     std::map<std::string, std::wstring> names;
     for (const Entry& e : s.entries) {
-        if ((!e.pickup && !e.attack) || e.group.empty()) continue;
+        // "сейчас" copies are left out: a copy counted its pick-up twice, and when the step moved on to
+        // another place the count fell and said "Подобрано" for nothing (audit 2026-11-27).
+        if ((!e.pickup && !e.attack) || e.group.empty() || e.group == "#C") continue;
         std::string t = UpperA(e.tmpl);
         ++now[t];
         if (!e.hidden || !names.count(t)) names[t] = e.name;  // the listed one of an ordered set
@@ -3016,11 +4441,14 @@ void WatchObjectives() {
         std::wstring t;
         if (o.shown && !o.done && (!wasShown || first) && g_objSaid.insert(UpperA(o.tag)).second) {
             t = L"Новое задание: " + ObjectiveText(o.tag);
+            // "Новое задание: Find Gandalf Мест в целях: 1." ran on (18:58:58): the text has no full stop.
+            while (!t.empty() && t.back() == L' ') t.pop_back();
+            if (!t.empty() && t.back() != L'.' && t.back() != L'!' && t.back() != L'?') t += L'.';
             g_targetKey.clear();  // "цели" opens on what is new, not on the shelf of the last story
             auto g = g_guides.find(UpperA(o.tag));
             if (g != g_guides.end() && !g->second.say.empty()) t += L" " + g->second.say;
             if (g != g_guides.end() && !(g->second.places.empty() && g->second.objects.empty())) {
-                Scan s = RunScan();
+                Scan s = RunScan(true);
                 int places = 0, items = 0;
                 const Entry* first = nullptr;
                 for (const Entry& e : s.entries) {
@@ -3046,6 +4474,97 @@ void WatchObjectives() {
 
 }  // namespace
 
+// Development server commands of the scanner and the navigator (devserver.h).
+void RegisterDevCommands() {
+    DevRegister("sel", L"selected units: name, template, position", [](const std::wstring&) {
+        std::wstring out;
+        for (uint32_t o : Selection()) {
+            float x, y, z;
+            ReadPosition(o, x, y, z);
+            wchar_t b[160];
+            swprintf_s(b, L" %08X (%.0f, %.0f, %.0f)\n", o, x, y, z);
+            out += NameOf(o) + L" [" + Widen(ScannerTemplateName(o).c_str()) + L"]" + b;
+        }
+        return out.empty() ? std::wstring(L"nothing selected\n") : out;
+    });
+    DevRegister("path", L"x y [z]: the game's path check from the first selected unit", [](const std::wstring& a) {
+        float x = 0, y = 0, z = 0;
+        if (swscanf_s(a.c_str(), L"%f %f %f", &x, &y, &z) < 2) return std::wstring(L"usage: path x y [z]\n");
+        std::vector<uint32_t> sel = Selection();
+        if (sel.empty()) return std::wstring(L"nothing selected\n");
+        return L"game says " + std::to_wstring(PathExists(sel[0], x, y, z)) + L"\n";
+    });
+    DevRegister("near", L"x y [z]: PathNear (point, 5 m ring, wider rings on an obstacle) and the cell type", [](const std::wstring& a) {
+        float x = 0, y = 0, z = 0;
+        if (swscanf_s(a.c_str(), L"%f %f %f", &x, &y, &z) < 2) return std::wstring(L"usage: near x y [z]\n");
+        std::vector<uint32_t> sel = Selection();
+        if (sel.empty()) return std::wstring(L"nothing selected\n");
+        return L"near " + std::to_wstring(PathNear(sel[0], x, y, z)) + L", cell type " + std::to_wstring(PathCellType(sel[0], x, y, z)) + L"\n";
+    });
+    DevRegister("pathfrom", L"fx fy x y[; fx fy x y ...]: the game's quick path check between points, for the first selected unit's locomotor", [](const std::wstring& a) {
+        std::vector<uint32_t> sel = Selection();
+        if (sel.empty()) return std::wstring(L"nothing selected\n");
+        std::vector<std::array<float, 4>> pairs;
+        std::wstringstream ss(a);
+        for (std::wstring part; std::getline(ss, part, L';');) {
+            std::array<float, 4> p{};
+            if (swscanf_s(part.c_str(), L"%f %f %f %f", &p[0], &p[1], &p[2], &p[3]) == 4) pairs.push_back(p);
+        }
+        if (pairs.empty()) return std::wstring(L"usage: pathfrom fx fy x y[; ...]\n");
+        float x, y, z;
+        ReadPosition(sel[0], x, y, z);
+        std::vector<int> r = PathFromMany(sel[0], pairs, z);
+        std::wstring out;
+        for (size_t i = 0; i < pairs.size(); ++i) out += std::to_wstring(i < r.size() ? r[i] : -9) + L"\n";
+        return out;
+    });
+    DevRegister("shut", L"areas the mission keeps shut now (HUMAN_IMPASSABLE_AREA)", [](const std::wstring&) {
+        std::wstring out;
+        for (const std::string& a : ShutAreas()) out += Widen(a.c_str()) + L"\n";
+        return out.empty() ? std::wstring(L"none\n") : out;
+    });
+    DevRegister("script", L"<name>: a side script's state (active byte +0x40, one-shot +0x29)", [](const std::wstring& a) {
+        uint32_t sc = ScannerScriptNamed(UpperA(Utf8(a)));
+        if (!sc) return std::wstring(L"no such script\n");
+        uint8_t active = 0, once = 0;
+        SafeRead(sc + 0x40, &active, 1);
+        SafeRead(sc + 0x29, &once, 1);
+        return L"active " + std::to_wstring(active) + L", one-shot " + std::to_wstring(once) + L"\n";
+    });
+    DevRegister("move", L"x y [z]: the selected units walk there (a plain move order)", [](const std::wstring& a) {
+        float x = 0, y = 0, z = 0;
+        if (swscanf_s(a.c_str(), L"%f %f %f", &x, &y, &z) < 2) return std::wstring(L"usage: move x y [z]\n");
+        return std::wstring(DirectMove(x, y, z) ? L"ordered\n" : L"refused\n");
+    });
+    DevRegister("steps", L"the \"сейчас\" list of \"цели\": one step per open objective", [](const std::wstring&) {
+        Scan s = RunScan(true);
+        std::wstring out;
+        for (const Entry& e : s.entries)
+            if (e.category == kTargets && e.group == "#C") {
+                wchar_t b[80];
+                swprintf_s(b, L" | (%.0f, %.0f) %S%s\n", e.x, e.y, e.nameSource, e.placed ? L"" : L" no place");
+                out += e.name + b;
+            }
+        return out.empty() ? std::wstring(L"none\n") : out;
+    });
+    DevRegister("trace", L"[tag] what the game waits for (all open objectives without a tag)", [](const std::wstring& a) {
+        std::wstring out;
+        for (const Objective& o : ReadObjectives()) {
+            if (!a.empty() ? UpperA(o.tag) != UpperA(Utf8(a)) : (!o.shown || o.done)) continue;
+            float x = 0, y = 0;
+            std::wstring w;
+            bool st = ObjTraceStep(o.tag, x, y, w);
+            wchar_t b[60];
+            swprintf_s(b, L" (%.0f, %.0f)", x, y);
+            out += Widen(o.tag.c_str()) + L": " + ObjTraceExplain(o.tag) + (st ? L" | step: " + w + b : L" | no step") + L"\n";
+        }
+        return out.empty() ? std::wstring(L"none\n") : out;
+    });
+    DevRegister("map", L"the running map's folder name", [](const std::wstring&) {
+        return Widen(RoadsMapName(ObjectiveTags()).c_str()) + L"\n";
+    });
+}
+
 void ScannerInit(HWND gameWindow, const std::wstring& modDir) {
     g_wnd = gameWindow;
     LoadLabels(modDir);
@@ -3054,17 +4573,39 @@ void ScannerInit(HWND gameWindow, const std::wstring& modDir) {
     LoadGuides(modDir + L"\\stealth.ini", false);
     RoadsLoad(modDir + L"\\roads.txt");
     LoadGates(modDir + L"\\gates.txt");
+    RegisterDevCommands();
 }
+
+// The game the lists belong to: the script tables' stamp and the map. Audit 3, 2026-11-27: a new game was
+// told only by the frame counter going back, so a save of another mission (or of this one) made at a later
+// frame kept the old game's state: objectives by index ("Задание выполнено" for every one done in the save,
+// no "Новое задание" where the old game had one shown at that index), visited places, opening places walked.
+// A load allocates the sides' script lists anew; a pause menu or a cinematic does not (the log of 18:25-18:30
+// shows no re-read of the script table over five HUD returns).
+uint32_t g_gameStamp = 0;
+std::string g_gameMap;
+bool g_gameSeen = false;
 
 void ScannerTick() {
     bool battle = MenuInBattle();
     if (battle != g_wasInBattle) {
         g_wasInBattle = battle;
-        // A new game (the frame counter went back) empties everything; a pause menu
-        // that hides the battle HUD for a moment keeps the lists.
+        // A new game (the frame counter went back, or another script table or map) empties everything; a pause
+        // menu that hides the battle HUD for a moment keeps the lists.
         uint32_t gl = U32(kTheGameLogic);
         uint32_t frame = Ptr(gl) ? U32(gl + 0x40) : 0;
-        if (battle && frame < g_lastFrame) {
+        uint32_t stamp = battle ? ScriptTablesStamp() : 0;
+        std::string map = battle ? RoadsMapName(ObjectiveTags()) : std::string();
+        // The map only when both are known: the objective list can still be empty when the HUD first shows.
+        bool otherGame = battle && g_gameSeen &&
+                         ((stamp && g_gameStamp && stamp != g_gameStamp) || (!map.empty() && !g_gameMap.empty() && map != g_gameMap));
+        if (battle && (frame < g_lastFrame || otherGame)) {
+            wchar_t nb[200];
+            swprintf_s(nb, L"scanner: new game (frame %u, last %u; script tables %08X, last %08X; map %S, last %S)", frame,
+                       g_lastFrame, stamp, g_gameStamp, map.c_str(), g_gameMap.c_str());
+            LogLine(nb);
+            g_reachCache.clear();
+            g_reentryTries.clear();
             g_order.clear();
             g_index = -1;
             g_category = kMine;
@@ -3083,8 +4624,13 @@ void ScannerTick() {
             g_objBaseline = false;
             g_objSaid.clear();
             g_autoTarget = 0;
-            g_route.clear();
-            g_routeDanger = 0;
+            RouteStop(L"a new game");
+            // Opening places walked to and the last stall belong to the old game too: a restart of the
+            // mission skipped its first opening places (audit 2026-11-27).
+            g_gateVisited.clear();
+            g_stallGate.clear();
+            g_stallTag.clear();
+            ObjTraceForget();
             g_pingsSeen.clear();
             g_pingTick.clear();
             g_visited.clear();
@@ -3092,7 +4638,13 @@ void ScannerTick() {
             g_targetKey.clear();
             HintsForget();
         }
+        if (battle) {
+            g_gameSeen = true;
+            if (stamp) g_gameStamp = stamp;
+            if (!map.empty()) g_gameMap = map;
+        }
         g_lastFrame = frame;
+        g_healthLevel.clear();  // a loaded game or the end of a pause: levels are taken afresh, silently
         g_pickupsLeft.clear();  // a loaded game has its own: counted afresh
         g_markerBaseline = false;
         g_templates.clear();  // a map can define its own templates: names are read again
@@ -3122,8 +4674,10 @@ void ScannerTick() {
     if (!battle) return;
     if (uint32_t gl = U32(kTheGameLogic)) g_lastFrame = U32(gl + 0x40);
     WatchPlacement();
-    RouteTick();
     static int tick = 0;
+    if (tick % 2 == 1) SweepScriptsSeenOn();  // 5 times a second: scripts that fire between two looks count as fired
+    RouteTick();
+    ReentryTick();
     if (tick % 5 == 0) WatchObjectives();
     if (tick % 2 == 0) StealthTick();
     if (++tick % 5 == 0 && !g_labels.empty()) {
@@ -3133,6 +4687,14 @@ void ScannerTick() {
         WatchMarkers(s);
         if (any) AutoWalk(s);
     }
+    // No background build of "сейчас" (tried 2026-11-27 night, every 2 s while in "цели"): the worker
+    // waited for game frames then (the tracer's 208 scripts take 3 ms of a frame, the wait for that
+    // frame 45 ms) and a dev key press of 100 ms was lost. A key in "цели" costs 140 ms cold, 70 warm.
+    if (tick % 10 == 3) {  // about once a second
+        Scan hs = RunScan();
+        HealthWatch(hs);
+        MarkGateVisits(hs, ObjectiveTags());
+    }
     // Selection changes are spoken: the player selects with the game's own keys.
     std::vector<uint32_t> sel = Selection();
     SelectionMismatchLog(sel);
@@ -3141,6 +4703,58 @@ void ScannerTick() {
     std::wstring t = sel.empty() ? L"Выделение снято" : L"Выделено: " + SelectionWords(sel);
     Speak(t, true);
     LogLine(L"scanner: selection " + std::to_wstring(sel.size()) + L" -> " + t);
+}
+
+// Special power timers (game.dat 2.01, Ghidra project AgeOfTheRingAccess 2026-11-25):
+// - object +0x24C: the behavior modules, a null-ended array (walked so by 0x897E01).
+// - a module's behavior interface at +0xC; its vtable slot +0x20 is the special-power getter, the
+//   stub 0x863BF3 (returns module +0x10) in every SpecialPowerModule (constructor 0x8973EE).
+// - the power interface at module +0x10: +8 the frame it is ready on, +0xC > 0 while paused
+//   (getReadyFrame 0x89724B, isReady 0x896C72, percent 0x896CF2), +0x18 a byte that disables it.
+//   module +4 is its module data, whose +8 is the SpecialPowerTemplate.
+// - SpecialPowerTemplate (ctor 0x7B1F5B, lookup by name 0x7B1D07): +4 override (0x688D3C follows
+//   it), +0x10 name, +0x14 id, +0x20 ReloadTime in frames, byte +0x59 a player-wide timer, then the
+//   ready frame is in the owning player's list at +0x724 (std::list: next, prev, id, frame; 0x6AD26F).
+// - logic frame TheGameLogic +0x40; 5 logic frames a second (0xD9F608 = 5, ms x 0.005 at 0x73A429).
+// Reads only. Seconds left (0 when ready), -1 paused, -2 no such power on this object.
+int ScannerPowerReadyIn(uint32_t obj, const std::string& power) {
+    if (!Ptr(obj) || power.empty()) return -2;
+    uint32_t mods = U32(obj + 0x24C);
+    uint32_t gl = U32(kTheGameLogic);
+    if (!Ptr(mods) || !Ptr(gl)) return -2;
+    uint32_t now = U32(gl + 0x40);
+    for (int i = 0; i < 128; ++i) {
+        uint32_t m = U32(mods + i * 4);
+        if (!Ptr(m)) break;
+        uint32_t vt = U32(m + 0xC);
+        if (!Ptr(vt) || U32(vt + 0x20) != 0x863BF3u) continue;
+        uint32_t data = U32(m + 4), tmpl = Ptr(data) ? U32(data + 8) : 0;
+        if (!Ptr(tmpl) || _stricmp(game::ReadAsciiString(U32(tmpl + 0x10)).c_str(), power.c_str()) != 0) continue;
+        uint32_t rt = tmpl;
+        for (int k = 0; k < 8 && Ptr(U32(rt + 4)); ++k) rt = U32(rt + 4);
+        uint32_t pw = m + 0x10;
+        uint8_t disabled = 0, shared = 0;
+        SafeRead(pw + 0x18, &disabled, 1);
+        SafeRead(rt + 0x59, &shared, 1);
+        uint32_t ready = U32(pw + 8);
+        if (shared) {
+            uint32_t player = OwnerOf(obj), head = Ptr(player) ? U32(player + 0x724) : 0;
+            ready = now;
+            uint32_t id = U32(rt + 0x14);
+            for (uint32_t n = Ptr(head) ? U32(head) : 0, k = 0; Ptr(n) && n != head && k < 512; n = U32(n), ++k)
+                if (U32(n + 8) == id) { ready = U32(n + 12); break; }
+        } else if ((int)U32(pw + 0xC) > 0) {
+            return -1;
+        }
+        wchar_t b[200];
+        swprintf_s(b, L"powers: %S on %08X: ready frame %u, now %u, shared %d, disabled %d, reload %u frames", power.c_str(),
+                   obj, ready, now, shared, disabled, U32(rt + 0x20));
+        LogLine(b);
+        if (disabled) return -1;
+        if (ready <= now) return 0;
+        return (int)((ready - now + 4) / 5);
+    }
+    return -2;
 }
 
 std::string ScannerLocalFaction() {
@@ -3208,6 +4822,17 @@ void ScannerSelectionHeard() { g_lastSelection = Selection(); }
 std::vector<std::string> ScannerObjectiveTags() { return ObjectiveTags(); }
 
 std::wstring ScannerNameOf(uint32_t obj) { return NameOf(obj); }
+
+uint32_t ScannerScriptNamed(const std::string& upperName) {
+    if (!g_scriptTableRead || ScriptTablesStamp() != g_scriptStamp) ReadScriptTable();
+    auto it = g_scriptTable.find(upperName);
+    return it == g_scriptTable.end() ? 0 : it->second;
+}
+
+bool ScannerScriptSeenOn(const std::string& upperName) {
+    uint32_t sc = ScannerScriptNamed(upperName);
+    return sc && g_scriptSeenOn.count(sc) != 0;
+}
 
 std::string ScannerTemplateName(uint32_t obj) {
     uint32_t t = IsObject(obj) ? U32(obj + kObjTemplate) : 0;
@@ -3640,6 +5265,7 @@ void ScannerClickKeys(bool gameFocused) {
         RouteStop(L"the player's right click (Backspace)");
         Speak(L"Маршрут отменён, ваш приказ", true);
     }
+    if (!right && PlaceAtLegal()) return;  // the game said the centre takes no building
     POINT pt;
     CursorToWindowCentre(pt);  // a building waiting for placement follows the cursor
     Sleep(120);
@@ -3729,7 +5355,7 @@ void AddRestOfArmy() {
         if (std::find(sel.begin(), sel.end(), e.addr) != sel.end()) continue;
         const ObjectInfo* info = ObjectsDbFind(e.tmpl);
         if (!info || info->Has("STRUCTURE") || info->Has("DOZER") || info->Has("HARVESTER") ||
-            info->Has("IGNORES_SELECT_ALL"))
+            info->Has("IGNORES_SELECT_ALL") || info->buildingSpawn)
             continue;
         if (g_containOffset >= 0 && U32(e.addr + g_containOffset)) continue;  // in a building, a ship, a horde
         add.push_back(e.addr);
@@ -3756,9 +5382,41 @@ void SelectAllTick(bool gameFocused) {
     if (MenuInBattle()) AddRestOfArmy();
 }
 
+uint32_t oldRefForSub() { return g_refId; }
+
+// End (Shift+End back): the next subcategory of the kind in view, "постройки": добыча, войска,
+// оборона, прочие; "войска": пехота, копейщики, лучники, конница, осадные, чудовища.
+void PageSub(int step, uint32_t oldRef) {
+    if (!HasKinds(g_category) || SubCount(g_kind[g_category]) < 2) {
+        // "цели" has lists, not kinds: the old words sent the player to "постройки или войска" there three
+        // times (log 2026-11-27 18:23:46-18:26:37).
+        Speak(std::wstring(PlaceName()) + (g_category == kTargets ? L": подразделов нет. Shift+PageDown: другие списки целей"
+                                                                  : L": подразделов нет. Shift+PageDown: постройки или войска"),
+              true);
+        return;
+    }
+    int kind = g_kind[g_category], n = SubCount(kind);
+    bool resorted = false;
+    Scan s;
+    // Empty subcategories are passed over; "все" always stops.
+    for (int tries = 0; tries < n; ++tries) {
+        g_sub[g_category][kind] = (CurrentSub() + step + n) % n;
+        s = Refresh(true, resorted);
+        if (!CurrentOrder().empty() || CurrentSub() == 0) break;
+    }
+    g_index = 0;
+    std::wstring prefix = ReferencePrefix(oldRef);
+    prefix += PlaceName() + L", " + std::to_wstring(CurrentOrder().size()) + L". ";
+    if (CurrentOrder().empty()) {
+        Speak(prefix + L"ничего нет", true);
+        return;
+    }
+    SpeakCurrent(s, prefix);
+}
+
 void ScannerKeys(bool gameFocused) {
     SelectAllTick(gameFocused);
-    static const int keys[] = {VK_NEXT, VK_PRIOR, VK_HOME, VK_END, VK_OEM_PERIOD, VK_F7};
+    static const int keys[] = {VK_NEXT, VK_PRIOR, VK_HOME, VK_END, VK_OEM_PERIOD, VK_F7, VK_OEM_4, VK_OEM_6};
     if (!gameFocused || !MenuInBattle() || CommandsActive()) {
         for (int vk : keys) g_keyDown[vk] = false;
         return;
@@ -3767,6 +5425,12 @@ void ScannerKeys(bool gameFocused) {
     bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
     if (Pressed(VK_F7) && ctrl && shift) { RescueUnit(); return; }
     if (Pressed(VK_OEM_PERIOD)) { SelectCurrent(); return; }
+    // Х (VK_OEM_4): money, command points, running countdowns. Ъ (VK_OEM_6): what is selected.
+    // Ctrl+Ъ stays the dialogue reading switch (hints.cpp). Both were the message history's, which the
+    // player never used (2026-11-27).
+    bool moneyKey = Pressed(VK_OEM_4), selKey = Pressed(VK_OEM_6);
+    if (moneyKey && !ctrl) { Status(true); return; }
+    if (selKey && !ctrl) { Status(false); return; }
     bool next = Pressed(VK_NEXT), prev = Pressed(VK_PRIOR), home = Pressed(VK_HOME), end = Pressed(VK_END);
     bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
     if (end && alt && !ctrl && !shift) { AttackMoveCurrent(); return; }
@@ -3776,12 +5440,14 @@ void ScannerKeys(bool gameFocused) {
     if (home && shift) { DescribeCurrent(); return; }
     if (end) {
         // While a building waits for placement, End says what it is for.
-        if (uint32_t t = PendingPlace(); t && !shift) {
-            std::wstring w = L"Постройка: " + BuildingWords(TemplateOf(t), true);
+        if (uint32_t t = PendingPlace(); t && shift && TemplateOf(t).info && TemplateOf(t).info->resourceRadius > 0) {
+            BestResourceSite(TemplateOf(t));
+        } else if (t && !shift) {
+            std::wstring w = L"Постройка: " + BuildingWords(TemplateOf(t), true) + LegalHereWords(t) + ResourceHereWords(TemplateOf(t));
             Speak(w, true);
             LogLine(L"placement: describe -> " + w);
-        } else {
-            Status(shift);
+        } else if (!t) {
+            PageSub(shift ? -1 : 1, oldRefForSub());
         }
         return;
     }
@@ -3791,9 +5457,11 @@ void ScannerKeys(bool gameFocused) {
     if ((ctrl || shift) && (next || prev)) {
         int step = next ? 1 : -1;
         if (ctrl) {
-            g_category = (g_category + step + kCategories) % kCategories;
+            // "события" left the list: nothing in it was of use (the player, 2026-11-27).
+            do g_category = (g_category + step + kCategories) % kCategories;
+            while (g_category == kEvents || g_category == kObjectives);
         } else if (g_category == kTargets) {
-            Scan s0 = RunScan();
+            Scan s0 = RunScan(true);
             std::vector<std::string> groups = TargetGroups(s0);
             int at = (int)(std::find(groups.begin(), groups.end(), g_targetKey) - groups.begin());
             int n = (int)groups.size();
@@ -3822,7 +5490,7 @@ void ScannerKeys(bool gameFocused) {
 }
 
 void ScannerDump(FILE* f) {
-    Scan s = RunScan();
+    Scan s = RunScan(true);
     // The dump measures from the current reference without changing the scanner's own.
     uint32_t savedId = g_refId, savedAddr = g_refAddr;
     float rx = g_refX, ry = g_refY;

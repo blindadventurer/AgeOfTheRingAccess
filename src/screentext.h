@@ -7,8 +7,8 @@
 // Text the game holds for the screen, read from TheDisplayStringManager [0xDE4518]: every
 // DisplayString alive sits on its linked list (Zero Hour design; the head and next offsets are
 // found in game, log line "screentext: list ..."). APT texts are expected there too
-// (WorldBuilder names DAptDisplayString::SetText, AptAddDisplayString): HYPOTHESIS until the
-// log shows a message box text. New texts are logged and kept; an open message box reads its
+// (WorldBuilder names DAptDisplayString::SetText, AptAddDisplayString): PROVEN, the log reads
+// message box texts ("text: message box says Game Saved", 2026-11-24). New texts are logged and kept; an open message box reads its
 // new texts aloud.
 // Keys (game focused): ; (the Russian Ж key) older text, Shift+; newer text.
 void ScreenTextTick();

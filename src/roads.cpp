@@ -52,7 +52,7 @@ void Build(RoadMap& m) {
         float w = Dist(m.nodes[a], m.nodes[b].x, m.nodes[b].y);
         m.adj[a].push_back({b, w});
         m.adj[b].push_back({a, w});
-        linked.insert({std::min(a, b), std::max(a, b)});
+        linked.insert({(std::min)(a, b), (std::max)(a, b)});
     }
     int joins = 0;
     for (int a = 0; a < (int)n; ++a)

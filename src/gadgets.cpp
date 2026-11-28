@@ -326,7 +326,7 @@ void Walk(uintptr_t w, int parentX, int parentY, int depth, int& budget, std::ve
 // the keyboard code at 0x9138E7 sends the same): TheWindowManager vt+0xE8 (owner = window +0x44,
 // GBM_SELECTED 0x4008, the window, its id = window +0x34). No mouse: it reaches the ring around a
 // building whatever the camera shows.
-bool PressButtonWindow(uintptr_t win) {
+bool PressButtonWindow(uintptr_t win, bool right) {
     using Send = int(__thiscall*)(void*, uint32_t, uint32_t, uint32_t, uint32_t);
     HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!done) return false;
@@ -334,7 +334,7 @@ bool PressButtonWindow(uintptr_t win) {
         uint32_t owner = 0, id = 0, wm = 0, vt = 0, fn = 0;
         if (SafeReadU32(win + 0x44, owner) && owner && SafeReadU32(win + 0x34, id) &&
             SafeReadU32(game::kTheWindowManager, wm) && wm && SafeReadU32(wm, vt) && SafeReadU32(vt + 0xE8, fn) && fn)
-            reinterpret_cast<Send>(fn)(reinterpret_cast<void*>(wm), owner, 0x4008, (uint32_t)win, id);
+            reinterpret_cast<Send>(fn)(reinterpret_cast<void*>(wm), owner, right ? 0x4009 : 0x4008, (uint32_t)win, id);
         SetEvent(done);
     });
     bool ran = WaitForSingleObject(done, 1000) == WAIT_OBJECT_0;

@@ -276,10 +276,84 @@ def targets(m, names, n, places, later, objects, seen):
                 objects.append((t, ''))
 
 
+LEAD = '\x01'  # first character of a carry_leads place: written as "lead =" (scanner.cpp GuidePlace)
+CARRY = {'NAMED_FOLLOW_WAYPOINTS_EXACT', 'NAMED_FOLLOW_WAYPOINTS', 'UNIT_TELEPORT_TO_WAYPOINT'}
+
+
+def hero_words(lst):
+    if len(lst) == 1:
+        return lst[0]
+    if len(lst) > 3:
+        return 'всех героев вместе'
+    return ', '.join(lst[:-1]) + ' и ' + lst[-1] + ' вместе'
+
+
+def carry_leads(m, area, heroes):
+    """Places before a reach of heroes into area, when no walk gets there and a scene carries them.
+    Lighting the Beacons' Great Hall (2026-11-27): the hall cannot be walked into (the game's path
+    check says no from every side); "Cinematic - Great Hall - Approach - Start" (Gandalf and Pippin in
+    Area - Great Hall - Approach) plays a scene whose "Move Herores" walks both in by
+    NAMED_FOLLOW_WAYPOINTS_EXACT. The scene's own trigger areas come first."""
+    from objective_places import inside
+    poly = m.polys.get(area)
+    if not poly or not heroes:
+        return []
+    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+
+    def near_area(x, y, margin=150):
+        return min(xs) - margin <= x <= max(xs) + margin and min(ys) - margin <= y <= max(ys) + margin
+
+    carriers = []
+    for sc in m.scripts:
+        if re.search(r'debug|\btest\b', sc['name'] + ' ' + sc['group'], re.I):
+            continue
+        for name, strings, args in sc.get('actions', []):
+            # A door of the place opened by a script (GATE_OPEN "Throne Room Door", 2026-11-27: the
+            # game's path check said no until both heroes stood in the approach, then yes).
+            if name == 'GATE_OPEN' and strings and strings[0] in m.named and near_area(*m.named[strings[0]][2:4]):
+                carriers.append(sc)
+                break
+            if name not in CARRY or not strings or strings[0] not in heroes:
+                continue
+            target = strings[1] if len(strings) > 1 else ''
+            if name == 'UNIT_TELEPORT_TO_WAYPOINT':
+                pts = [m.wps[target]] if target in m.wps else []
+            else:
+                pts = m.path_points.get(target, [])
+            if any(inside(x, y, poly) for x, y in pts):
+                carriers.append(sc)
+                break
+    out, seen = [], set()
+    for sc in carriers:
+        needs = m.needs(m.trace([sc], set()))
+        for n in sorted(needs, key=lambda v: -v['depth']):
+            if n['kind'] != 'reach' or n.get('side') != 'player' or n['bad'] or n['depth'] > 5 or n['what'] == area:
+                continue
+            if n['what'] in seen or not m.polys.get(n['what']) or big(m, m.polys[n['what']]):
+                continue
+            seen.add(n['what'])
+            who = []
+            for o in needs:  # every hero the carrier's script waits for there, in the same OR clause
+                w = o.get('who') or ''
+                if o['what'] == n['what'] and o['via'] == n['via'] and o.get('clause', 0) == n.get('clause', 0) and                         w and w != m.me and not w.startswith(('<', 'Plyr')) and '/' not in w and w not in who:
+                    who.append(w)
+            out.append((LEAD + spoken(n['what']) + (f' (для {hero_words(who)})' if who else ''), n['x'], n['y'], n['via']))
+    return out
+
+
 def collect(m, needs, names, goal=True):
     """Places and objects of a list of needs, the earliest in the story first. goal: the needs
     of the objective itself, which adds what it must destroy, clear or build."""
     places, later, objects, seen = [], [], [], set()
+    # Every hero the same script waits for in one area (Lighting the Beacons' Great Hall: Gandalf and
+    # Pippin both, NAMED_INSIDE_AREA twice); the place names them all.
+    heroes = {}
+    for n in needs:
+        w = n.get('who') or ''
+        if n['kind'] == 'reach' and w and w != m.me and not w.startswith(('<', 'Plyr')) and '/' not in w:
+            lst = heroes.setdefault((n['via'], n['what'], n.get('clause', 0)), [])
+            if w not in lst:
+                lst.append(w)
     for n in sorted(needs, key=lambda v: -v['depth']):
         k = n['kind']
         if NOISE.search(n['what']):
@@ -315,8 +389,13 @@ def collect(m, needs, names, goal=True):
             if n['what'] in seen or not pts or big(m, pts):
                 continue
             seen.add(n['what'])
-            who = n['who'] if n['who'] and n['who'] != m.me and not n['who'].startswith(('<', 'Plyr')) and '/' not in n['who'] else ''
+            lst = heroes.get((n['via'], n['what'], n.get('clause', 0)), [])
+            who = hero_words(lst) if lst else ''
             word = 'навести камеру: ' if k == 'camera' else ''
+            if k == 'reach':
+                for lead in carry_leads(m, n['what'], lst):
+                    if lead[0] not in [p[0] for p in places] and lead[0][1:] not in [p[0] for p in places]:
+                        places.append(lead)
             places.append((word + spoken(n['what']) + (f' (для {who})' if who else ''), n['x'], n['y'], n['via']))
         elif k == 'capture' and n['x']:
             if n['what'] not in seen:
@@ -384,6 +463,9 @@ def main():
                 out.write(f"complete = {d['done'][0]}\n")
             best = None
             for words, x, y, via in places[:12]:
+                if words.startswith(LEAD):  # used by the mod only when the game finds no path
+                    out.write(f'lead = {words[1:]} | {x:.0f} {y:.0f} | {via}\n')
+                    continue
                 total['places'] += 1
                 out.write(f'place = {words} | {x:.0f} {y:.0f} | {via}\n')
                 for lab, wx, wy in m.paths:
@@ -405,7 +487,8 @@ def main():
                 total['pre'] += 1
                 out.write(f'[PRE:{tag}]\n')
                 for words, x, y, via in lead[:6]:
-                    out.write(f'place = {words} | {x:.0f} {y:.0f} | {via}\n')
+                    kind = 'lead' if words.startswith(LEAD) else 'place'
+                    out.write(f'{kind} = {words.lstrip(LEAD)} | {x:.0f} {y:.0f} | {via}\n')
     out.close()
     print(total)
 

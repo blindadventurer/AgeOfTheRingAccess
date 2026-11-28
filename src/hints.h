@@ -32,3 +32,11 @@ std::vector<std::wstring> HintsRecent(size_t count);
 // Mission skip for testing: the next script action the game runs is preceded by QUICKVICTORY
 // (the mission ends as won and the campaign goes on). Log lines "skip: ...".
 void HintsRequestVictory();
+// Countdown timers the mission shows (DISPLAY_COUNTDOWN_TIMER until HIDE_COUNTDOWN_TIMER or expiry):
+// the tick (call it often; it works every 500 ms) says each one's time left at 60, 30 and 10 s.
+void HintsTimersTick();
+// "Attack will resume in: 1 минута 20 секунд." for every running one; empty when none.
+std::wstring HintsTimersWords();
+// A script counter or timer by name (upper case; a "Side/" prefix is dropped): value (timers: frames,
+// 5 a second) and whether it counts down. False when the map has no such counter yet.
+bool HintsReadCounter(const std::string& upperName, int& value, bool& countdown);

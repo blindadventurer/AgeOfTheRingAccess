@@ -1,14 +1,16 @@
+#include <cmath>
 #include <memory>
 #include <cstdio>
 #include <mutex>
 #include <vector>
 #include "gamethread.h"
+#include "coreapi.h"
 #include "log.h"
 #include "memory.h"
 
 namespace {
 
-constexpr UINT kRunJobs = WM_APP + 0x4A41;  // "JA"
+constexpr UINT kRunJobs = kRunJobsMessage;  // the loader's window procedure calls RunJobs
 constexpr uintptr_t kTheTacticalView = 0xDE447C;
 constexpr uint32_t kLookAtSlot = 0x54;
 constexpr uint32_t kSetHeightSlot = 0x130, kViewHeight = 0x40, kViewHeightLimits = 0x24C8;
@@ -54,8 +56,6 @@ constexpr uintptr_t kAsciiStringDtor = 0x4367B0;
 constexpr uint32_t kObjAI = 0x260;
 
 HWND g_wnd = nullptr;
-WNDPROC g_original = nullptr;
-bool g_unicode = true;
 std::mutex g_lock;
 std::vector<std::function<void()>> g_jobs;
 uintptr_t g_codeStart = 0, g_codeEnd = 0;  // game.dat code section, for checking call targets
@@ -69,18 +69,14 @@ bool CallGuarded(std::function<void()>* job) {
     }
 }
 
-LRESULT CALLBACK Hook(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg == kRunJobs) {
-        std::vector<std::function<void()>> jobs;
-        {
-            std::lock_guard<std::mutex> l(g_lock);
-            jobs.swap(g_jobs);
-        }
-        for (auto& j : jobs)
-            if (!CallGuarded(&j)) LogLine(L"gamethread: a job faulted and was skipped");
-        return 0;
+void __cdecl RunJobs() {
+    std::vector<std::function<void()>> jobs;
+    {
+        std::lock_guard<std::mutex> l(g_lock);
+        jobs.swap(g_jobs);
     }
-    return g_unicode ? CallWindowProcW(g_original, h, msg, wp, lp) : CallWindowProcA(g_original, h, msg, wp, lp);
+    for (auto& j : jobs)
+        if (!CallGuarded(&j)) LogLine(L"gamethread: a job faulted and was skipped");
 }
 
 void FindCodeSection() {
@@ -98,20 +94,17 @@ void FindCodeSection() {
 }  // namespace
 
 void GameThreadInit(HWND gameWindow) {
-    if (!gameWindow || g_original) return;
+    if (!gameWindow || g_wnd || !CoreHooks()) return;
     FindCodeSection();
     g_wnd = gameWindow;
-    g_unicode = IsWindowUnicode(gameWindow) != FALSE;
-    g_original = reinterpret_cast<WNDPROC>(g_unicode ? SetWindowLongPtrW(gameWindow, GWLP_WNDPROC, (LONG_PTR)Hook)
-                                                     : SetWindowLongPtrA(gameWindow, GWLP_WNDPROC, (LONG_PTR)Hook));
-    wchar_t b[160];
-    swprintf_s(b, L"gamethread: window procedure subclassed (%s), original %p, code %08IX-%08IX",
-               g_unicode ? L"unicode" : L"ansi", g_original, g_codeStart, g_codeEnd);
-    LogLine(g_original ? b : L"gamethread: subclassing the window failed");
+    CoreHooks()->runJobs = RunJobs;  // the loader owns the window's subclass
+    wchar_t b[120];
+    swprintf_s(b, L"gamethread: jobs through the loader's window procedure, code %08IX-%08IX", g_codeStart, g_codeEnd);
+    LogLine(b);
 }
 
 void RunOnGameThread(std::function<void()> job) {
-    if (!g_original) return;
+    if (!g_wnd) return;
     {
         std::lock_guard<std::mutex> l(g_lock);
         g_jobs.push_back(std::move(job));
@@ -278,6 +271,159 @@ int AimPendingAbility(uint32_t target, float x, float y, float z, int* kind) {
     return *r;
 }
 
+namespace {
+bool ClaimsOnGameThread(const std::vector<std::pair<float, float>>* pts, float radius, bool high, std::vector<float>* out) {
+    __try {
+        static const unsigned char kHead[] = {0xB8, 0x12, 0x1E, 0xB9, 0x00};  // 0x75B561
+        if (memcmp(reinterpret_cast<const void*>(0x75B561), kHead, sizeof kHead) != 0) return false;
+        uint32_t gl = 0, mgr = 0, list = 0, local = 0, index = 0;
+        if (!SafeReadU32(0xDE412C, gl) || !gl || !SafeReadU32(gl + 0x170, mgr) || !mgr) return false;
+        if (!SafeReadU32(0xDE4928, list) || !list || !SafeReadU32(list + 0x10, local) || !local || !SafeReadU32(local + 0x54, index))
+            return false;
+        using Claim = float(__thiscall*)(void*, float, float, float, int, int);
+        for (size_t i = 0; i < pts->size(); ++i)
+            (*out)[i] = reinterpret_cast<Claim>(0x75B561)(reinterpret_cast<void*>((uintptr_t)mgr), (*pts)[i].first,
+                                                         (*pts)[i].second, radius, high ? 1 : 0, (int)index);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+}  // namespace
+
+std::vector<float> ClaimableFractions(const std::vector<std::pair<float, float>>& points, float radius, bool high) {
+    auto pts = std::make_shared<std::vector<std::pair<float, float>>>(points);
+    auto out = std::make_shared<std::vector<float>>(points.size(), -1.f);
+    auto ok = std::make_shared<bool>(false);
+    RunOnGameThreadAndWait([=] { *ok = ClaimsOnGameThread(pts.get(), radius, high, out.get()); });
+    wchar_t b[100];
+    swprintf_s(b, L"placement: claim check of %zu points, radius %.0f -> %s", points.size(), radius, *ok ? L"ran" : L"FAILED");
+    LogLine(b);
+    return *ok ? *out : std::vector<float>();
+}
+
+namespace {
+int IncomeOnGameThread(uint32_t player) {
+    __try {
+        static const unsigned char kHead[] = {0xA1, 0x50, 0x49, 0xDE, 0x00};  // mov eax, [TheLivingWorldLogic]
+        if (memcmp(reinterpret_cast<const void*>(0x6E291D), kHead, sizeof kHead) != 0) return -2;
+        return reinterpret_cast<int(__fastcall*)(void*)>(0x6E291D)(reinterpret_cast<void*>((uintptr_t)player));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -3;
+    }
+}
+}  // namespace
+
+int WotrIncomePerTurn(uint32_t player) {
+    auto r = std::make_shared<int>(-1);
+    RunOnGameThreadAndWait([=] { *r = IncomeOnGameThread(player); });
+    return *r;
+}
+
+namespace {
+int RankOnGameThread(uint32_t obj) {
+    __try {
+        static const unsigned char kHead[] = {0x55, 0x8B, 0xEC, 0x51, 0x51, 0x8D, 0x45, 0xF8};  // 0x9D25B7
+        if (memcmp(reinterpret_cast<const void*>(0x9D25B7), kHead, sizeof kHead) != 0) return -2;
+        return reinterpret_cast<int(__cdecl*)(void*)>(0x9D25B7)(reinterpret_cast<void*>((uintptr_t)obj));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -3;
+    }
+}
+}  // namespace
+
+int ObjectRank(uint32_t obj) {
+    auto r = std::make_shared<int>(-1);
+    RunOnGameThreadAndWait([=] { *r = RankOnGameThread(obj); });
+    return *r;
+}
+
+namespace {
+int CancelPendingOnGameThread() {
+    __try {
+        uint32_t ui = 0, vt = 0, set = 0;
+        if (!SafeReadU32(kTheInGameUI, ui) || !ui || !SafeReadU32(ui, vt) || !SafeReadU32(vt + kUiSetGuiCommand, set) ||
+            set < g_codeStart || set >= g_codeEnd)
+            return 0;
+        reinterpret_cast<void(__thiscall*)(void*, void*)>(set)(reinterpret_cast<void*>((uintptr_t)ui), nullptr);
+        return 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -3;
+    }
+}
+}  // namespace
+
+bool CancelPendingCommand() {
+    auto r = std::make_shared<int>(0);
+    RunOnGameThreadAndWait([=] { *r = CancelPendingOnGameThread(); });
+    LogLine(L"commands: aim cancelled by setGUICommand(0) -> " + std::to_wstring(*r));
+    return *r == 1;
+}
+
+constexpr uintptr_t kQuickDoesPathExist = 0x6F5BB0, kTheAI = 0xDE4B40;
+constexpr uint32_t kAiPathfinder = 0x10, kObjPathPos = 0x38;
+
+namespace {
+int PathExistsOnGameThread(uint32_t obj, float x, float y, float z) {
+    __try {
+        // push ebp; mov ebp, esp; sub esp, 0x28; cmp byte ptr [...]: the code Ghidra read.
+        static const unsigned char kHead[] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x28, 0x80, 0x3D};
+        if (memcmp(reinterpret_cast<const void*>(kQuickDoesPathExist), kHead, sizeof kHead) != 0) return -2;
+        uint32_t ai = 0, pf = 0, objAi = 0;
+        if (!SafeReadU32(kTheAI, ai) || !ai || !SafeReadU32(ai + kAiPathfinder, pf) || !pf) return -1;
+        if (!SafeReadU32(obj + kObjAI, objAi) || !objAi) return -1;
+        float to[3] = {x, y, z};
+        using Quick = char(__thiscall*)(void*, void*, const void*, const float*, void*);
+        char r = reinterpret_cast<Quick>(kQuickDoesPathExist)(reinterpret_cast<void*>((uintptr_t)pf),
+                                                               reinterpret_cast<void*>((uintptr_t)obj),
+                                                               reinterpret_cast<const void*>((uintptr_t)obj + kObjPathPos), to, nullptr);
+        return r ? 1 : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -3;
+    }
+}
+}  // namespace
+
+// The same quick check from another point than where the unit stands (Pathfinder_QuickDoesPathExist takes
+// "from" apart from the object, 0x6F5BB0; the object gives only the locomotor and the layer). Dev "pathfrom":
+// the maze of a map read with the game's own zones without walking anyone there (Paths of the Dead, 2026-11-27).
+int PathFromOnGameThread(uint32_t obj, float fx, float fy, float fz, float x, float y, float z) {
+    __try {
+        static const unsigned char kHead[] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x28, 0x80, 0x3D};
+        if (memcmp(reinterpret_cast<const void*>(kQuickDoesPathExist), kHead, sizeof kHead) != 0) return -2;
+        uint32_t ai = 0, pf = 0, objAi = 0;
+        if (!SafeReadU32(kTheAI, ai) || !ai || !SafeReadU32(ai + kAiPathfinder, pf) || !pf) return -1;
+        if (!SafeReadU32(obj + kObjAI, objAi) || !objAi) return -1;
+        float from[3] = {fx, fy, fz}, to[3] = {x, y, z};
+        using Quick = char(__thiscall*)(void*, void*, const void*, const float*, void*);
+        return reinterpret_cast<Quick>(kQuickDoesPathExist)(reinterpret_cast<void*>((uintptr_t)pf),
+                                                             reinterpret_cast<void*>((uintptr_t)obj), from, to, nullptr) ? 1 : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -3;
+    }
+}
+
+std::vector<int> PathFromMany(uint32_t obj, const std::vector<std::array<float, 4>>& pairs, float z) {
+    auto in = std::make_shared<std::vector<std::array<float, 4>>>(pairs);
+    auto out = std::make_shared<std::vector<int>>(pairs.size(), -5);
+    RunOnGameThreadAndWait([=] {
+        for (size_t i = 0; i < in->size(); ++i) {
+            const auto& p = (*in)[i];
+            (*out)[i] = PathFromOnGameThread(obj, p[0], p[1], z, p[2], p[3], z);
+        }
+    });
+    return *out;
+}
+
+int PathExists(uint32_t obj, float x, float y, float z) {
+    auto r = std::make_shared<int>(-5);
+    RunOnGameThreadAndWait([=] { *r = PathExistsOnGameThread(obj, x, y, z); });
+    wchar_t b[120];
+    swprintf_s(b, L"path: game's quick check from %08X to (%.0f, %.0f, %.0f) -> %d", obj, x, y, z, *r);
+    LogLine(b);
+    return *r;
+}
+
 // AICommandInterface::aiMoveToPosition (0x66C4CA, thiscall on [obj+0x260]+0x20, ret 8: const Coord3D*,
 // command source): AICommandParms(cmd 0, source) by 0x7536DD, the point copied to parms+8, then the
 // interface's vtable slot 0 (aiDoCommand). The game calls it this way at 0x66D41D (source 2) and
@@ -322,6 +468,31 @@ int PowerFromOnGameThread(uint32_t button, uint32_t source, float x, float y, fl
     }
 }
 }  // namespace
+
+namespace {
+int PowerAtOnGameThread(uint32_t button, uint32_t target, float x, float y, float z) {
+    __try {
+        uint32_t power = 0;
+        if (!button || !SafeReadU32(button + 0x44, power) || !power) return -1;
+        void* drawable = target ? reinterpret_cast<void*(__thiscall*)(void*)>(kObjectDrawable)(reinterpret_cast<void*>((uintptr_t)target)) : nullptr;
+        if (!drawable) return -2;
+        float pos[3] = {x, y, z};
+        using Issue = int(__thiscall*)(void*, void*, int, void*, const float*, void*);
+        return reinterpret_cast<Issue>(kIssueSpecialPower)(nullptr, reinterpret_cast<void*>((uintptr_t)button), 0, drawable, pos, nullptr);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -3;
+    }
+}
+}  // namespace
+
+int IssuePowerAtObject(uint32_t button, uint32_t target, float x, float y, float z) {
+    auto r = std::make_shared<int>(-5);
+    RunOnGameThreadAndWait([=] { *r = PowerAtOnGameThread(button, target, x, y, z); });
+    wchar_t b[160];
+    swprintf_s(b, L"order: power of button %08X at object %08X (%.0f, %.0f, %.0f) -> 0x%X", button, target, x, y, z, *r);
+    LogLine(b);
+    return *r;
+}
 
 int IssuePowerFrom(uint32_t button, uint32_t source, float x, float y, float z) {
     auto r = std::make_shared<int>(-5);
@@ -507,7 +678,31 @@ int EndPhaseOnGameThread() {
         return -3;
     }
 }
+// The strategic map's message box (region unified and the like): the game's own close, as the
+// notice's destructor 0x900C40 makes it: ECX = [0xDEBA1C], push 1, call 0x953498 (mov ecx,[ecx+4];
+// jmp 0x953243: state 5, then the box's callbacks; the notice's callback 0x900B6D on result 3
+// clears its wait byte +0x25 and calls its vt+8). Ghidra 2026-11-28.
+int CloseBoxOnGameThread() {
+    static const unsigned char head[] = {0x8B, 0x49, 0x04, 0xE9};
+    __try {
+        uint32_t mgr = 0;
+        if (!SafeReadU32(0xDEBA1C, mgr) || !mgr) return -1;
+        unsigned char now[sizeof head];
+        if (!SafeRead(0x953498, now, sizeof now) || memcmp(now, head, sizeof head)) return -2;
+        reinterpret_cast<void(__thiscall*)(void*, int)>(0x953498)(reinterpret_cast<void*>(mgr), 1);
+        return 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -3;
+    }
+}
 }  // namespace
+
+int WotrCloseMessageBox() {
+    auto r = std::make_shared<int>(-5);
+    RunOnGameThreadAndWait([r] { *r = CloseBoxOnGameThread(); });
+    LogLine(L"order: close message box -> " + std::to_wstring(*r));
+    return *r;
+}
 
 int WotrEndPhase() {
     auto r = std::make_shared<int>(-5);
@@ -536,6 +731,30 @@ void SendArmyMove(int armyId, int regionIndex, float x, float y, HANDLE done, bo
         wchar_t b[160];
         swprintf_s(b, L"order: army %d to region %d at (%.0f, %.0f) %s", armyId, regionIndex, x, y, good ? L"sent" : L"REFUSED");
         LogLine(b);
+        if (ok) *ok = good;
+        if (done) SetEvent(done);
+    });
+}
+
+void SendLwInts(int message, const std::vector<int>& args, HANDLE done, bool* ok) {
+    RunOnGameThread([message, args, done, ok] {
+        uint32_t stream = 0, vt = 0, fn = 0;
+        bool good = message >= 0x6A5 && message <= 0x6C0 && SafeReadU32(kTheMessageStream, stream) && stream && SafeReadU32(stream, vt) &&
+                    SafeReadU32(vt + kAppendMessageSlot, fn) && fn >= g_codeStart && fn < g_codeEnd;
+        void* msg = nullptr;
+        if (good) {
+            msg = reinterpret_cast<void*(__thiscall*)(void*, int)>(fn)(reinterpret_cast<void*>(stream), message);
+            good = msg != nullptr;
+        }
+        std::wstring list;
+        if (good)
+            for (int v : args) {
+                reinterpret_cast<void(__thiscall*)(void*, int)>(kAppendIntegerArgument)(msg, v);
+                list += L" " + std::to_wstring(v);
+            }
+        wchar_t b[60];
+        swprintf_s(b, L"order: message %X", message);
+        LogLine(b + list + (good ? L" sent" : L" REFUSED"));
         if (ok) *ok = good;
         if (done) SetEvent(done);
     });
@@ -642,6 +861,21 @@ std::vector<int> AttackWith(const std::vector<uint32_t>& attackers, uint32_t tar
             if (r != 3 || i >= order.size() || !order[i]) continue;
             uint32_t ai = 0;
             if (!SafeReadU32(attackers[i] + kObjAI, ai) || !ai || !AttackOneOnGameThread(ai, target)) (*out)[i] = -2;
+            else (*out)[i] = 4;
+        }
+    });
+    return *out;
+}
+
+std::vector<int> AttackPairs(const std::vector<std::pair<uint32_t, uint32_t>>& pairs) {
+    auto out = std::make_shared<std::vector<int>>(pairs.size(), -5);
+    RunOnGameThreadAndWait([pairs, out] {
+        for (size_t i = 0; i < pairs.size(); ++i) {
+            int r = AbleToAttack(pairs[i].first, pairs[i].second);
+            (*out)[i] = r;
+            if (r < 2) continue;  // 2: after moving, 3: at once (0x6C8652)
+            uint32_t ai = 0;
+            if (!SafeReadU32(pairs[i].first + kObjAI, ai) || !ai || !AttackOneOnGameThread(ai, pairs[i].second)) (*out)[i] = -2;
             else (*out)[i] = 4;
         }
     });
@@ -889,4 +1123,172 @@ void FollowWaypointPath(uint32_t obj, float x, float y, float z, const std::stri
         if (ok) *ok = good;
         if (done) SetEvent(done);
     });
+}
+
+namespace {
+constexpr uintptr_t kTheBuildAssistant = 0xDE8200, kIsLocationLegalToBuild = 0x796810;
+constexpr uint32_t kLegalSlot = 0x44, kGroundHeightSlot = 0x18;
+constexpr unsigned kPlayerPlacementOptions = 0x49F;
+
+bool LegalOnGameThread(uint32_t tmpl, uint32_t builder, float angle, const std::vector<std::pair<float, float>>* pts,
+                       std::vector<int>* out) {
+    __try {
+        uint32_t ba = *reinterpret_cast<uint32_t*>(kTheBuildAssistant);
+        if (!ba || *reinterpret_cast<uint32_t*>(*reinterpret_cast<uint32_t*>(ba) + kLegalSlot) != kIsLocationLegalToBuild)
+            return false;
+        uint32_t tl = *reinterpret_cast<uint32_t*>(kTheTerrainLogic);
+        uint32_t gh = tl ? *reinterpret_cast<uint32_t*>(*reinterpret_cast<uint32_t*>(tl) + kGroundHeightSlot) : 0;
+        if (gh < g_codeStart || gh >= g_codeEnd) return false;
+        using Ground = float(__thiscall*)(void*, float, float, void*);
+        using Legal = int(__thiscall*)(void*, const float*, void*, float, unsigned, void*, void*);
+        for (size_t i = 0; i < pts->size(); ++i) {
+            float x = (*pts)[i].first, y = (*pts)[i].second;
+            float pos[3] = {x, y, reinterpret_cast<Ground>(gh)(reinterpret_cast<void*>(tl), x, y, nullptr)};
+            (*out)[i] = reinterpret_cast<Legal>(kIsLocationLegalToBuild)(reinterpret_cast<void*>(ba), pos,
+                                                                         reinterpret_cast<void*>((uintptr_t)tmpl), angle,
+                                                                         kPlayerPlacementOptions,
+                                                                         reinterpret_cast<void*>((uintptr_t)builder), nullptr);
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+}  // namespace
+
+std::vector<int> BuildLegality(uint32_t tmpl, uint32_t builder, float angle, const std::vector<std::pair<float, float>>& points) {
+    auto pts = std::make_shared<std::vector<std::pair<float, float>>>(points);
+    auto out = std::make_shared<std::vector<int>>(points.size(), -1);
+    auto ok = std::make_shared<bool>(false);
+    RunOnGameThreadAndWait([=] { *ok = LegalOnGameThread(tmpl, builder, angle, pts.get(), out.get()); });
+    wchar_t b[100];
+    swprintf_s(b, L"placement: legality of %zu points -> %s", points.size(), *ok ? L"ran" : L"FAILED");
+    LogLine(b);
+    return *ok ? *out : std::vector<int>();
+}
+
+namespace {
+int PointsTotalOnGameThread(uint32_t points) {
+    __try {
+        static const unsigned char kHead[] = {0x51, 0x53, 0x56, 0x8B, 0xF1, 0x8B, 0x5E, 0x0C};  // 0x6A7B9F
+        if (memcmp(reinterpret_cast<const void*>(0x6A7B9F), kHead, sizeof kHead) != 0) return -2;
+        return reinterpret_cast<int(__thiscall*)(void*)>(0x6A7B9F)(reinterpret_cast<void*>((uintptr_t)points));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -3;
+    }
+}
+}  // namespace
+
+bool CommandPoints(uint32_t player, int& used, int& total) {
+    if (!player) return false;
+    uint32_t pts = player + 0x60;
+    auto r = std::make_shared<int>(-1);
+    RunOnGameThreadAndWait([=] { *r = PointsTotalOnGameThread(pts); });
+    uint32_t u = 0;
+    if (*r < 0 || !SafeReadU32(pts + 8, u)) return false;
+    used = (int)u;
+    total = *r;
+    return true;
+}
+
+namespace {
+bool RelationsOnGameThread(uint32_t player, const std::vector<uint32_t>* teams, std::vector<int>* out) {
+    __try {
+        static const unsigned char kHead[] = {0x55, 0x8B, 0xEC, 0x51, 0x51, 0x53, 0x57, 0x8B, 0x7D, 0x08};  // 0x6ADBEB
+        if (memcmp(reinterpret_cast<const void*>(0x6ADBEB), kHead, sizeof kHead) != 0) return false;
+        using Rel = int(__thiscall*)(void*, void*);
+        for (size_t i = 0; i < teams->size(); ++i)
+            (*out)[i] = reinterpret_cast<Rel>(0x6ADBEB)(reinterpret_cast<void*>((uintptr_t)player),
+                                                         reinterpret_cast<void*>((uintptr_t)(*teams)[i]));
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+}  // namespace
+
+std::vector<int> RelationsToTeams(uint32_t player, const std::vector<uint32_t>& teams) {
+    if (!player || teams.empty()) return {};
+    auto t = std::make_shared<std::vector<uint32_t>>(teams);
+    auto out = std::make_shared<std::vector<int>>(teams.size(), -1);
+    auto ok = std::make_shared<bool>(false);
+    RunOnGameThreadAndWait([=] { *ok = RelationsOnGameThread(player, t.get(), out.get()); });
+    return *ok ? *out : std::vector<int>();
+}
+
+// The pathfinder's cell type under a point, as Pathfinder_QuickDoesPathExist reads it for its destination
+// (Ghidra 2026-11-27, audit 3; 0x6F5CFE-0x6F5D3A): layer = TerrainLogic_GetLayerForDestination 0x680A75
+// (thiscall on [0xDE4690], Object*, Coord3D*, ret 8), cell = Pathfinder_GetCellAt 0x6EA076 (thiscall on the
+// pathfinder, layer, Coord3D*, ret 8), type = cell +0xC & 0xF; 2 is an obstacle (the quick check says no for
+// it at once). Game thread only. -1 when not read.
+constexpr uintptr_t kGetLayerForDestination = 0x680A75, kGetCellAt = 0x6EA076;
+int PathCellTypeOnGameThread(uint32_t obj, float x, float y, float z) {
+    __try {
+        static const unsigned char kLayerHead[] = {0x55, 0x8B, 0xEC, 0x51, 0x51, 0x53, 0x56};
+        static const unsigned char kCellHead[] = {0x55, 0x8B, 0xEC, 0x51, 0x51, 0x56, 0xFF, 0x75, 0x0C};
+        if (memcmp(reinterpret_cast<const void*>(kGetLayerForDestination), kLayerHead, sizeof kLayerHead) != 0 ||
+            memcmp(reinterpret_cast<const void*>(kGetCellAt), kCellHead, sizeof kCellHead) != 0)
+            return -2;
+        uint32_t ai = 0, pf = 0, terrain = 0;
+        if (!SafeReadU32(kTheAI, ai) || !ai || !SafeReadU32(ai + kAiPathfinder, pf) || !pf) return -1;
+        if (!SafeReadU32(kTheTerrainLogic, terrain) || !terrain) return -1;
+        float to[3] = {x, y, z};
+        using Layer = int(__thiscall*)(void*, void*, const float*);
+        using Cell = uint32_t(__thiscall*)(void*, int, const float*);
+        int layer = reinterpret_cast<Layer>(kGetLayerForDestination)(reinterpret_cast<void*>((uintptr_t)terrain),
+                                                                      reinterpret_cast<void*>((uintptr_t)obj), to);
+        uint32_t cell = reinterpret_cast<Cell>(kGetCellAt)(reinterpret_cast<void*>((uintptr_t)pf), layer, to);
+        uint32_t info = 0;
+        if (!cell || !SafeReadU32(cell + 0xC, info)) return -1;
+        return (int)(info & 0xF);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -3;
+    }
+}
+
+// The point, else 8 points 5 m around it; when the point itself is an obstacle cell (a tower, a statue, a
+// fountain: the guide's point is the trigger area's middle), rings of 10, 15 and 20 m too. Lighting the
+// Beacons, 2026-11-27 18:4x: "Tower Ecthelion" (3291, 3850) said no at the point and 5 m around, yes from
+// 10-15 m on every side, so its step was never offered. A clear cell behind a door keeps its no (the lead or
+// the shut way then goes first), as the Great Hall's interior did.
+int PathNearOnGameThread(uint32_t obj, float x, float y, float z) {
+    int p = PathExistsOnGameThread(obj, x, y, z);
+    for (int k = 0; p == 0 && k < 8; ++k)
+        p = PathExistsOnGameThread(obj, x + 50.f * std::cos(0.7854f * k), y + 50.f * std::sin(0.7854f * k), z);
+    if (p != 0 || PathCellTypeOnGameThread(obj, x, y, z) != 2) return p;
+    for (float r : {100.f, 150.f, 200.f})
+        for (int k = 0; p == 0 && k < 8; ++k)
+            p = PathExistsOnGameThread(obj, x + r * std::cos(0.7854f * k), y + r * std::sin(0.7854f * k), z);
+    return p;
+}
+
+int PathCellType(uint32_t obj, float x, float y, float z) {
+    auto r = std::make_shared<int>(-5);
+    RunOnGameThreadAndWait([=] { *r = PathCellTypeOnGameThread(obj, x, y, z); });
+    return *r;
+}
+
+// Whether a unit can walk near a point (PathNearOnGameThread), in one game-thread job. 1 yes, 0 no,
+// negative: not asked.
+int PathNear(uint32_t obj, float x, float y, float z) {
+    auto r = std::make_shared<int>(-5);
+    RunOnGameThreadAndWait([=] { *r = PathNearOnGameThread(obj, x, y, z); });
+    wchar_t b[120];
+    swprintf_s(b, L"path: near (%.0f, %.0f) from %08X -> %d", x, y, obj, *r);
+    LogLine(b);
+    return *r;
+}
+
+std::vector<int> PathNearMany(uint32_t obj, const std::vector<std::pair<float, float>>& points, float z) {
+    auto pts = std::make_shared<std::vector<std::pair<float, float>>>(points);
+    auto out = std::make_shared<std::vector<int>>(points.size(), -5);
+    RunOnGameThreadAndWait([=] {
+        for (size_t i = 0; i < pts->size(); ++i) (*out)[i] = PathNearOnGameThread(obj, (*pts)[i].first, (*pts)[i].second, z);
+    });
+    std::wstring line = L"path: near " + std::to_wstring(points.size()) + L" places from " + std::to_wstring(obj) + L" ->";
+    for (size_t i = 0; i < points.size() && i < 40; ++i)
+        line += L" (" + std::to_wstring((int)points[i].first) + L"," + std::to_wstring((int)points[i].second) + L")" +
+                std::to_wstring((*out)[i]);
+    LogLine(line);
+    return *out;
 }

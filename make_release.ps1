@@ -5,7 +5,7 @@ param([Parameter(Mandatory = $true)][string]$Version)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 
-& "$root\build.ps1"
+& "$root\build.ps1" -Release
 
 $stage = "$root\release\stage"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
@@ -13,6 +13,7 @@ $data = "$stage\scripts\AotRAccess"
 $files = @(
     @{ From = "$root\vendor\ual-9.7.4\dinput8.dll";     To = "$stage\winmm.dll" },
     @{ From = "$root\build\AotRAccess.asi";             To = "$stage\scripts\AotRAccess.asi" },
+    @{ From = "$root\build\AotRAccessCore.dll";         To = "$data\AotRAccessCore.dll" },
     @{ From = "$root\lib\prism-x86\prism.dll";          To = "$data\prism.dll" },
     @{ From = "$root\data\labels.ini";                  To = "$data\labels.ini" },
     @{ From = "$root\data\guides.ini";                  To = "$data\guides.ini" },
@@ -23,6 +24,8 @@ $files = @(
     @{ From = "$root\data\maptext.txt";                 To = "$data\maptext.txt" },
     @{ From = "$root\data\roads.txt";                   To = "$data\roads.txt" },
     @{ From = "$root\data\gates.txt";                   To = "$data\gates.txt" },
+    @{ From = "$root\data\objscripts.txt";              To = "$data\objscripts.txt" },
+    @{ From = "$root\data\naval.txt";                  To = "$data\naval.txt" },
     @{ From = "$root\lib\prism\third-party\prism\mpl-2.0.txt"; To = "$data\third-party\prism\mpl-2.0.txt" },
     @{ From = "$root\lib\prism\third-party\prism\NOTICE";      To = "$data\third-party\prism\NOTICE" },
     @{ From = "$root\vendor\ual-9.7.4\LICENSE.txt";     To = "$data\third-party\ultimate-asi-loader\LICENSE.txt" },

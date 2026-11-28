@@ -1,4 +1,6 @@
 #include "hints.h"
+#include "coreapi.h"
+#include <algorithm>
 #include <cstdio>
 #include <deque>
 #include <fstream>
@@ -35,6 +37,7 @@ constexpr int kSoundPlayNamed = 84;    // sound name, object       -> doNamedSou
 constexpr int kSpeechPlay = 85;        // speech name, ...
 constexpr int kMilitaryCaption = 142;  // label, seconds           -> TheInGameUI vt+0x5C
 constexpr int kCountdownTimer = 163;   // timer name, label        -> 0x80CCD3
+constexpr int kHideCountdown = 164;    // timer name (registered at 0x7DC2CC, table slot +0x522C)
 constexpr int kNotification = 589;     // type, label, seconds     -> 0x7C5507
 constexpr int kNotificationImage = 593;  // type, label, seconds, object type (portrait)
 // QUICKVICTORY (index 327: its names are stored at 0xA3AC = 327*0x80 + 0x2C, 0x7D57D4) ends
@@ -45,7 +48,6 @@ constexpr int kQuickVictory = 327;
 uintptr_t g_scriptActions = 0;     // ecx of the last executeAction call (ScriptActions)
 volatile bool g_skipPending = false;
 
-uintptr_t g_resume = kExecuteActionResume;
 bool g_hooked = false;
 
 std::unordered_map<std::string, std::wstring> g_mapText;  // upper-case label -> text (maptext.txt)
@@ -69,6 +71,98 @@ std::string Upper(std::string s) {
     for (auto& c : s) c = (char)toupper((unsigned char)c);
     return s;
 }
+
+// Countdown timers (Ghidra 2026-11-25): a timer is a script counter. TIMER_EXPIRED (condition 4,
+// 0x60904D) and COUNTER (0x608B28) find it with 0x60817A in an STLport map at TheScriptEngine
+// +0x191A0 (the flags' map is at +0x191AC, gatehold.cpp): node +8 left, +0xC right, +0x10 scope and
+// +0x14 name AsciiStrings, +0x18 int value, +0x1C byte "is a countdown"; expired when the value is
+// below 1. The value counts logic frames, 5 a second (scanner.cpp ScannerPowerReadyIn).
+constexpr uintptr_t kTheScriptEngine = 0xDE3BAC;
+constexpr uint32_t kCounterMap = 0x191A0;
+
+struct Timer {
+    std::string name;    // upper case, after its last '/'
+    std::wstring label;  // what the screen shows beside it
+    int bucket = -1;     // 0 over a minute, 1 to 60 s, 2 to 30 s, 3 to 10 s; -1 not read yet
+};
+std::vector<Timer> g_timers;  // under g_lock
+
+uint32_t RdU32(uintptr_t a) {
+    uint32_t v = 0;
+    SafeReadU32(a, v);
+    return v;
+}
+bool IsPtr(uint32_t v) { return v >= 0x10000 && v < 0x7FFF0000; }
+
+std::string AfterSlash(const std::string& upper) {
+    size_t slash = upper.rfind('/');
+    return slash == std::string::npos ? upper : upper.substr(slash + 1);
+}
+
+// Frames left on the countdown named upperName; false when no such countdown exists.
+bool ReadCountdown(const std::string& upperName, int& frames) {
+    uint32_t engine = RdU32(kTheScriptEngine);
+    uint32_t header = IsPtr(engine) ? RdU32(engine + kCounterMap) : 0;
+    uint32_t root = IsPtr(header) ? RdU32(header + 4) : 0;
+    std::vector<uint32_t> stack;
+    if (IsPtr(root) && root != header) stack.push_back(root);
+    for (int visited = 0; !stack.empty() && visited < 20000; ++visited) {
+        uint32_t node = stack.back();
+        stack.pop_back();
+        if (AfterSlash(Upper(game::ReadAsciiString(RdU32(node + 0x14)))) == upperName) {
+            uint8_t countdown = 0;
+            SafeRead(node + 0x1C, &countdown, 1);
+            if (countdown) {
+                frames = (int)RdU32(node + 0x18);
+                return true;
+            }
+        }
+        uint32_t l = RdU32(node + 8), r = RdU32(node + 0xC);
+        if (IsPtr(l) && l != header) stack.push_back(l);
+        if (IsPtr(r) && r != header) stack.push_back(r);
+    }
+    return false;
+}
+
+// Any counter (timers too): its value and whether it counts down. False when no such counter.
+bool ReadCounterAny(const std::string& upperName, int& value, bool& countdown) {
+    uint32_t engine = RdU32(kTheScriptEngine);
+    uint32_t header = IsPtr(engine) ? RdU32(engine + kCounterMap) : 0;
+    uint32_t root = IsPtr(header) ? RdU32(header + 4) : 0;
+    std::vector<uint32_t> stack;
+    if (IsPtr(root) && root != header) stack.push_back(root);
+    for (int visited = 0; !stack.empty() && visited < 20000; ++visited) {
+        uint32_t node = stack.back();
+        stack.pop_back();
+        if (AfterSlash(Upper(game::ReadAsciiString(RdU32(node + 0x14)))) == upperName) {
+            uint8_t cd = 0;
+            SafeRead(node + 0x1C, &cd, 1);
+            value = (int)RdU32(node + 0x18);
+            countdown = cd != 0;
+            return true;
+        }
+        uint32_t l = RdU32(node + 8), r = RdU32(node + 0xC);
+        if (IsPtr(l) && l != header) stack.push_back(l);
+        if (IsPtr(r) && r != header) stack.push_back(r);
+    }
+    return false;
+}
+
+std::wstring Plural(int n, const wchar_t* one, const wchar_t* few, const wchar_t* many) {
+    int m10 = n % 10, m100 = n % 100;
+    const wchar_t* w = (m10 == 1 && m100 != 11) ? one : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? few : many;
+    return std::to_wstring(n) + L" " + w;
+}
+
+std::wstring TimeWords(int seconds) {
+    int m = seconds / 60, s = seconds % 60;
+    std::wstring t;
+    if (m) t = Plural(m, L"минута", L"минуты", L"минут");
+    if (s || !m) t += (t.empty() ? L"" : L" ") + Plural(s, L"секунда", L"секунды", L"секунд");
+    return t;
+}
+
+int Bucket(int seconds) { return seconds > 60 ? 0 : seconds > 30 ? 1 : seconds > 10 ? 2 : 3; }
 
 std::wstring Lookup(const std::string& label) {
     if (label.empty()) return {};
@@ -145,7 +239,25 @@ void Handle(uintptr_t action, int type) {
     case kCountdownTimer: {
         std::string label = ParamString(action, n, 1);
         std::wstring t = Lookup(label);
-        if (!t.empty()) Add(L"Таймер: " + t, false, "timer " + ParamString(action, n, 0) + " " + label);
+        std::string name = AfterSlash(Upper(ParamString(action, n, 0)));
+        int frames = 0;
+        bool known = ReadCountdown(name, frames);
+        {
+            std::lock_guard<std::mutex> l(g_lock);
+            auto it = std::find_if(g_timers.begin(), g_timers.end(), [&](const Timer& x) { return x.name == name; });
+            if (it == g_timers.end()) it = g_timers.insert(g_timers.end(), Timer{name});
+            it->label = t.empty() ? Widen(name.c_str()) : t;
+            it->bucket = known ? Bucket((frames + 4) / 5) : -1;
+        }
+        std::wstring left = known && frames > 0 ? L" " + TimeWords((frames + 4) / 5) : L"";
+        if (!t.empty()) Add(L"Таймер: " + t + left, false, "timer " + ParamString(action, n, 0) + " " + label);
+        break;
+    }
+    case kHideCountdown: {
+        std::string name = AfterSlash(Upper(ParamString(action, n, 0)));
+        std::lock_guard<std::mutex> l(g_lock);
+        g_timers.erase(std::remove_if(g_timers.begin(), g_timers.end(), [&](const Timer& x) { return x.name == name; }),
+                       g_timers.end());
         break;
     }
     case kNotification:
@@ -245,27 +357,16 @@ void __cdecl OnScriptAction(uintptr_t action) {
         RunQuickVictory(action);
     }
     int type = ActionType(action);
-    if (type != kMilitaryCaption && type != kCountdownTimer && type != kNotification &&
+    if (type != kMilitaryCaption && type != kCountdownTimer && type != kHideCountdown && type != kNotification &&
         type != kNotificationImage && type != kSoundPlayNamed && type != kSpeechPlay)
         return;
     if (!HandleGuarded(action, type)) LogLine(L"hints: reading a script action faulted");
 }
 
-// Entry: [esp] = return address, [esp+4] = ScriptAction*, ecx = ScriptActions.
-__declspec(naked) void HookStub() {
-    __asm {
-        mov dword ptr [g_scriptActions], ecx
-        pushad
-        pushfd
-        mov eax, [esp + 40]
-        push eax
-        call OnScriptAction
-        add esp, 4
-        popfd
-        popad
-        mov eax, 0x00B977B3
-        jmp dword ptr [g_resume]
-    }
+// Called by the loader's executeAction stub: ecx of the call (ScriptActions) and the ScriptAction*.
+void __cdecl OnScriptActionHook(uintptr_t scriptActions, uintptr_t action) {
+    g_scriptActions = scriptActions;
+    OnScriptAction(action);
 }
 
 void LoadMapText(const std::wstring& path) {
@@ -307,6 +408,50 @@ bool HintSeen(const std::string& upperLabel) {
 void HintsForget() {
     std::lock_guard<std::mutex> l(g_lock);
     g_seen.clear();
+    g_timers.clear();
+}
+
+// Every 500 ms: each shown countdown says its time left once when it passes 60, 30 and 10 s; an
+// expired one leaves the list (its script may show it again).
+void HintsTimersTick() {
+    static DWORD last = 0;
+    DWORD now = GetTickCount();
+    if (now - last < 500) return;
+    last = now;
+    std::vector<std::wstring> say;
+    {
+        std::lock_guard<std::mutex> l(g_lock);
+        for (auto it = g_timers.begin(); it != g_timers.end();) {
+            int frames = 0;
+            if (!ReadCountdown(it->name, frames) || frames < 1) {
+                it = g_timers.erase(it);
+                continue;
+            }
+            int sec = (frames + 4) / 5, b = Bucket(sec);
+            if (it->bucket >= 0 && b > it->bucket && b > 0) say.push_back(it->label + L" " + TimeWords(sec));
+            it->bucket = b;
+            ++it;
+        }
+    }
+    for (const std::wstring& t : say) {
+        LogLine(L"timers: " + t);
+        Speak(t, false);
+    }
+}
+
+bool HintsReadCounter(const std::string& upperName, int& value, bool& countdown) {
+    return ReadCounterAny(AfterSlash(upperName), value, countdown);
+}
+
+std::wstring HintsTimersWords() {
+    std::lock_guard<std::mutex> l(g_lock);
+    std::wstring out;
+    for (const Timer& t : g_timers) {
+        int frames = 0;
+        if (!ReadCountdown(t.name, frames) || frames < 1) continue;
+        out += (out.empty() ? L"" : L" ") + t.label + L" " + TimeWords((frames + 4) / 5) + L".";
+    }
+    return out;
 }
 
 void HintsInit(const std::wstring& modDir) {
@@ -314,30 +459,13 @@ void HintsInit(const std::wstring& modDir) {
 }
 
 void HintsInstallHook() {
-    if (g_hooked) return;
-    uint8_t code[10];
-    if (!SafeRead(kExecuteAction, code, sizeof code) || memcmp(code, kExpected, sizeof code) != 0) {
-        wchar_t b[120];
-        swprintf_s(b, L"hints: executeAction bytes differ (%02X %02X %02X %02X %02X %02X), no hook", code[0], code[1],
-                   code[2], code[3], code[4], code[5]);
-        LogLine(b);
+    if (g_hooked || !CoreApi() || !CoreApi()->hookScriptAction) {
+        if (!g_hooked) LogLine(L"hints: the loader has no executeAction hook");
         return;
     }
-    DWORD old = 0;
-    auto at = reinterpret_cast<uint8_t*>(kExecuteAction);
-    if (!VirtualProtect(at, 5, PAGE_EXECUTE_READWRITE, &old)) {
-        LogLine(L"hints: VirtualProtect failed, no hook");
-        return;
-    }
-    int32_t rel = (int32_t)((uintptr_t)&HookStub - (kExecuteAction + 5));
-    at[0] = 0xE9;
-    memcpy(at + 1, &rel, 4);
-    VirtualProtect(at, 5, old, &old);
-    FlushInstructionCache(GetCurrentProcess(), at, 5);
+    CoreHooks()->scriptAction = OnScriptActionHook;
     g_hooked = true;
-    wchar_t b[100];
-    swprintf_s(b, L"hints: script action hook installed at %08IX -> %p", kExecuteAction, &HookStub);
-    LogLine(b);
+    LogLine(L"hints: script action handler given to the loader");
 }
 
 std::vector<std::wstring> HintsRecent(size_t count) {
@@ -356,39 +484,21 @@ void HintsRequestVictory() {
 
 void HintsKeys(bool gameFocused) {
     if (!gameFocused) {
-        g_keyDown[VK_OEM_4] = g_keyDown[VK_OEM_6] = false;
+        g_keyDown[VK_OEM_6] = false;
         return;
     }
     bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-    bool older = Pressed(VK_OEM_4), newer = Pressed(VK_OEM_6);
-    if (!older && !newer) return;
-    if (newer && ctrl) {
+    bool newer = Pressed(VK_OEM_6);
+    if (!newer || !ctrl) return;
+    {
         bool on;
         {
             std::lock_guard<std::mutex> l(g_lock);
             on = g_speakDialogue = !g_speakDialogue;
         }
-        Speak(on ? L"Реплики читаются вслух" : L"Реплики только в истории", true);
+        Speak(on ? L"Реплики читаются вслух" : L"Реплики не читаются", true);
         LogLine(std::wstring(L"hints: dialogue reading ") + (on ? L"on" : L"off"));
         return;
     }
-    if (ctrl) return;
-    std::wstring say;
-    {
-        std::lock_guard<std::mutex> l(g_lock);
-        int n = (int)g_history.size();
-        if (n == 0) {
-            say = L"Сообщений нет";
-        } else {
-            if (g_cursor < 0 || g_cursor >= n) g_cursor = n - 1;
-            bool edge = false;
-            if (older) {
-                if (g_cursor > 0) --g_cursor; else edge = true;
-            } else if (g_cursor < n - 1) {
-                ++g_cursor;  // at the newest, ] repeats it
-            }
-            say = (edge ? L"Самое старое. " : L"") + g_history[g_cursor].text;
-        }
-    }
-    Speak(say, true);
+    // Х and Ъ alone are the scanner's now (money, selection): the history paging went (2026-11-27).
 }

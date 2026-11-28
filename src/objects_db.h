@@ -1,4 +1,5 @@
 #pragma once
+#include <map>
 #include <string>
 
 // Object templates read from the mod's INI (aotr\data\ini\object\**\*.ini):
@@ -11,10 +12,18 @@ struct ObjectInfo {
     std::wstring description;   // tooltip of the button that builds it (lotr.str), "\n" as pauses
     wchar_t hotkey = 0;         // letter after '&' in that button's label ("Build Greenwood Vineyard (&R)")
     bool contained = false;     // named by an InitialPayload or RankInfo UnitType: a horde's soldier
+    bool buildingSpawn = false; // a SpawnTemplateName of a STRUCTURE: spawned and kept by a building
+    std::string weapon, armor, payload;  // first PRIMARY weapon, first armor, a horde's soldier (upper case)
+    float resourceRadius = 0;   // TerrainResourceBehavior Radius (income from the ground it claims); 0: none
+    bool resourceHigh = false;  // its HighPriority
     bool Has(const char* kind) const { return kindOf.find(std::string(" ") + kind + " ") != std::string::npos; }
 };
 
 void ObjectsDbLoad(const std::wstring& modFolder);
+// Combat data of a template (a horde: of its soldier): its primary weapon's damage type ("CAVALRY",
+// "SLASH", "PIERCE"...) and its armor table (damage type -> percent taken; "DEFAULT" for the rest).
+// False when neither is known.
+bool ObjectsDbCombat(const std::string& templateName, std::string& damageType, const std::map<std::string, int>*& armor);
 // nullptr when the template is not in the mod's INI.
 const ObjectInfo* ObjectsDbFind(const std::string& templateName);
 // "5", or a #define of the mod's INI ("GOOD_RANK_1_COST") resolved to a number; -1 when unknown.

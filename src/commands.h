@@ -22,3 +22,6 @@
 // reads them itself.
 void CommandsKeys(bool gameFocused);
 bool CommandsActive();
+// The CommandButton of the selection's command panel window showing that button (its name in
+// commandbutton.ini, "Command_CaptureBuilding"), 0 when the panel has none.
+uint32_t CommandsButtonPointer(const char* name);

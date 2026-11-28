@@ -96,6 +96,7 @@ void SetField(Button& b, const std::string& key, const std::string& value) {
     else if (key == "OPTIONS") b.options = " " + Upper(value) + " ";
     else if (key == "OBJECT") b.object = value;
     else if (key == "UPGRADE") b.upgrade = value;
+    else if (key == "SPECIALPOWER") b.specialPower = value;
     else if (key == "AUTOABILITY") b.autoAbility = Upper(value) == "YES";
     else if (key == "COMMANDRANGESTART") b.rangeStart = atoi(value.c_str());
     else if (key == "COMMANDRANGECOUNT") b.rangeCount = atoi(value.c_str());
