@@ -21,3 +21,6 @@
 //                              that beat it (pikes) on the way
 void TacticsTick();  // every 100 ms
 void TacticsKeys(bool gameFocused);
+// What Alt+, and Shift+, do, for the mission assistant (scanner.cpp).
+void TacticsSmartAttack();
+void TacticsAttackNearest();

@@ -491,3 +491,6 @@ void TacticsKeys(bool gameFocused) {
         Summary();
     }
 }
+
+void TacticsSmartAttack() { SmartAttack(); }
+void TacticsAttackNearest() { Attack(); }

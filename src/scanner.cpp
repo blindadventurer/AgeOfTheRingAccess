@@ -47,6 +47,7 @@
 #include "speech.h"
 #include "wotr.h"
 #include "strings.h"
+#include "tactics.h"
 
 bool EvilSide(const std::string& side);
 
@@ -2960,6 +2961,18 @@ bool g_routeHeroMove = false;
 
 void RouteStop(const std::wstring& why);
 
+// The mission assistant's "with a fight on the way" (player 2026-11-29: troops sent somewhere must
+// never be caught off guard): the route's legs are attack-moves (MSG_DO_ATTACKMOVETO), not moves.
+bool g_routeFight = false;
+bool FightMove(float x, float y, float z) {
+    HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    bool ok = false;
+    AttackMoveSelectedTo(x, y, z, done, &ok);
+    bool ran = done && WaitForSingleObject(done, 1000) == WAIT_OBJECT_0;
+    if (done) CloseHandle(done);
+    return ran && ok;
+}
+
 void RouteLeg() {
     const RoutePoint& p = g_route[g_routeLeg];
     float ux, uy, uz;
@@ -2971,11 +2984,11 @@ void RouteLeg() {
     // 60 ms a unit: Frodo needed 200 s for 372 m with a detour and heard "Застрял" while walking
     // (log 2026-11-06 00:47:44). A unit that stands is caught by the 4 s check.
     g_routeLegLimit = 90000 + (DWORD)(60.f * std::hypot(p.x - ux, p.y - uy));
-    bool ok = DirectMove(p.x, p.y, 0);
-    if (ok && g_routeHeroMove && !p.road) MoveObjectTo(g_routeUnit, p.x, p.y, 0);
+    bool ok = g_routeFight ? FightMove(p.x, p.y, 0) : DirectMove(p.x, p.y, 0);
+    if (ok && g_routeHeroMove && !p.road && !g_routeFight) MoveObjectTo(g_routeUnit, p.x, p.y, 0);
     wchar_t b[200];
     swprintf_s(b, L"route: leg %zu of %zu, %s at (%.0f, %.0f) to (%.0f, %.0f) %s", g_routeLeg + 1, g_route.size(),
-               NameOf(g_routeUnit).c_str(), ux, uy, p.x, p.y, ok ? L"ordered" : L"order REFUSED");
+               NameOf(g_routeUnit).c_str(), ux, uy, p.x, p.y, ok ? (g_routeFight ? L"ordered with a fight" : L"ordered") : L"order REFUSED");
     LogLine(b + std::wstring(p.road ? L" road to " : L" ") + p.name);
     if (!ok) {
         Speak(L"Приказ не прошёл, маршрут остановлен", true);
@@ -3569,6 +3582,7 @@ uint32_t g_reentryUnit = 0;
 std::map<std::string, int> g_reentryTries;  // "TAG#x,y" -> re-entries made (2 at most)
 
 void RouteStop(const std::wstring& why) {
+    g_routeFight = false;
     g_routeGateWait = 0;
     g_route.clear();
     g_routePaused = g_routeTalkHold = g_routeDanger = 0;
@@ -3642,6 +3656,7 @@ void ReentryTick() {
 }
 
 void RouteStart() {
+    g_routeFight = false;  // only the mission assistant turns it on, after the start
     // Said after the route's own words (they interrupt speech), when the game knows no path.
     struct NoPathWord {
         bool on = false;
@@ -5414,8 +5429,315 @@ void PageSub(int step, uint32_t oldRef) {
     SpeakCurrent(s, prefix);
 }
 
+namespace {
+// ---- The mission assistant (помощник миссии), 2026-11-29 ----
+// F1 in battle (player's choice; the game's F1 only jumps to a saved camera view) turns it on and
+// off. Like the War of the Ring assistant it asks questions with answers and carries them out with
+// the scanner's own actions: one question per open objective's step ("сейчас": the place the game
+// waits for now, from the tracer and the guides), enemies close to the selected units, capture
+// flags and pick-ups close by. PageDown / PageUp questions or answers, End answer / choose, Home
+// repeat, Shift+Home what the game waits for (or the step's details). The scanner keys rest while
+// it is on.
+
+enum MQKind { kMQStep, kMQEnemies, kMQFlag, kMQPickup, kMQSelect };
+enum MOKind { kMOWalk, kMOWalkFight, kMOOrder, kMOOrderFight, kMOCamera, kMOExplain, kMOSmart, kMOAttack, kMOCapture, kMOMove, kMOSelectAll, kMOSkip };
+struct MOption {
+    MOKind kind = kMOSkip;
+    std::wstring words;
+};
+struct MQuestion {
+    MQKind kind = kMQStep;
+    std::wstring text;
+    uint32_t id = 0, addr = 0;
+    std::string objective;
+    float x = 0, y = 0, z = 0;
+    bool placed = false;
+    uint32_t flag = 0;      // a step whose place is a capture flag (within 30 m): its flag
+    float fx = 0, fy = 0, fz = 0;
+};
+
+bool g_mission = false, g_mInOptions = false;
+std::vector<MQuestion> g_mq;
+std::vector<MOption> g_mo;
+int g_mqPos = 0, g_moPos = 0;
+
+std::wstring WhereWords(float x, float y) {
+    return ScannerMetres(std::hypot(x - g_refX, y - g_refY)) + L", " + ScannerDirection(x - g_refX, y - g_refY);
+}
+
+void MissionAdvise() {
+    g_mq.clear();
+    Scan s = RunScan(true);
+    UpdateReference(s);
+    bool selected = !Selection().empty();
+    if (!selected) {
+        MQuestion q;
+        q.kind = kMQSelect;
+        q.text = L"Ничего не выделено. Выделить всё войско?";
+        g_mq.push_back(q);
+    }
+    // The steps of the open objectives, in the "сейчас" order (main ones first).
+    std::vector<const Entry*> steps;
+    for (const Entry& e : s.entries)
+        if (e.category == kTargets && e.group == "#C") steps.push_back(&e);
+    std::stable_sort(steps.begin(), steps.end(), [](const Entry* a, const Entry* b) { return a->order < b->order; });
+    for (const Entry* e : steps) {
+        MQuestion q;
+        q.kind = kMQStep;
+        q.id = e->id;
+        q.addr = e->addr;
+        q.objective = e->objective;
+        q.x = e->x, q.y = e->y, q.z = e->z;
+        q.placed = e->placed;
+        q.text = e->name + (e->placed ? L", " + WhereWords(e->x, e->y) : std::wstring(L", места на карте нет"));
+        if (e->placed)
+            for (const Entry& f : s.entries)
+                if (f.flag && !(s.local && f.owner == s.local) && std::hypot(f.x - e->x, f.y - e->y) < 300.f) {
+                    q.flag = f.addr, q.fx = f.x, q.fy = f.y, q.fz = f.z;
+                    q.text += L". Там " + f.name;
+                    break;
+                }
+        q.text += L". Что делать?";
+        g_mq.push_back(q);
+    }
+    // Enemies close to the selected units (the reference point): within 50 m.
+    if (selected) {
+        int n = 0;
+        float best = 0, bx = 0, by = 0;
+        std::wstring name;
+        for (uint32_t o : ScannerVisibleEnemies()) {
+            float x = 0, y = 0, z = 0;
+            ReadPosition(o, x, y, z);
+            float d = std::hypot(x - g_refX, y - g_refY);
+            if (d > 500.f || (x == 0 && y == 0)) continue;
+            ++n;
+            if (!name.size() || d < best) best = d, bx = x, by = y, name = NameOf(o);
+        }
+        if (n) {
+            MQuestion q;
+            q.kind = kMQEnemies;
+            q.x = bx, q.y = by;
+            q.text = L"Враги рядом: " + std::to_wstring(n) + L". Ближайший: " + name + L", " + WhereWords(bx, by) + L". Что делать?";
+            g_mq.push_back(q);
+        }
+    }
+    // Capture flags and pick-ups close by (100 and 80 m).
+    for (const Entry& e : s.entries) {
+        bool mine = s.local && e.owner == s.local;
+        if (e.flag && !mine && Dist(e) < 1000.f) {
+            MQuestion q;
+            q.kind = kMQFlag;
+            q.id = e.id, q.addr = e.addr, q.x = e.x, q.y = e.y, q.z = e.z;
+            q.text = L"Рядом " + e.name + L", " + WhereWords(e.x, e.y) + L". Захватить?";
+            g_mq.push_back(q);
+        }
+    }
+    // Pick-ups on the whole map (treasure chests, athelas, shards): the count and the nearest one
+    // (player 2026-11-29: so that no chest is missed). Hidden ones (under the shroud) are left out.
+    {
+        const Entry* best = nullptr;
+        int n = 0;
+        for (const Entry& e : s.entries)
+            if (e.pickup && !e.hidden && e.placed) {
+                ++n;
+                if (!best || Dist(e) < Dist(*best)) best = &e;
+            }
+        if (best) {
+            MQuestion q;
+            q.kind = kMQPickup;
+            q.id = best->id, q.addr = best->addr, q.x = best->x, q.y = best->y, q.z = best->z, q.placed = true;
+            std::wstring item = best->name;
+            if (item.rfind(L"предмет: ", 0) == 0) item = item.substr(9);  // the scanner's own prefix
+            q.text = (n > 1 ? L"Предметов на карте: " + std::to_wstring(n) + L". Ближайший: " : std::wstring(L"Предмет на карте: ")) + item +
+                     L", " + WhereWords(best->x, best->y) + L". Подобрать?";
+            g_mq.push_back(q);
+        }
+    }
+    if (g_mqPos >= (int)g_mq.size()) g_mqPos = 0;
+    LogLine(L"mission: " + std::to_wstring(g_mq.size()) + L" questions");
+}
+
+// The scanner onto a "сейчас" step, so that its own walk and order work on it.
+bool FocusStep(uint32_t id) {
+    bool resorted = false;
+    Scan s = Refresh(false, resorted);
+    g_category = kTargets;
+    PickTargetGroup(TargetGroups(s), "#C");
+    Reorder(s, true);
+    std::vector<uint32_t>& order = CurrentOrder();
+    for (size_t i = 0; i < order.size(); ++i)
+        if (order[i] == id) { g_index = (int)i; return true; }
+    return false;
+}
+
+void MissionOpen() {
+    g_mo.clear();
+    g_moPos = 0;
+    if (g_mq.empty()) return;
+    const MQuestion& q = g_mq[g_mqPos];
+    auto add = [](MOKind k, const std::wstring& w) { MOption o; o.kind = k; o.words = w; g_mo.push_back(o); };
+    switch (q.kind) {
+        case kMQSelect: add(kMOSelectAll, L"Выделить всё войско"); break;
+        case kMQStep:
+            if (q.flag) add(kMOCapture, L"Захватить флаг. Советую");
+            if (q.placed) {
+                add(kMOWalkFight, q.flag ? std::wstring(L"Вести туда по маршруту, с боем по пути") : L"Вести туда по маршруту, с боем по пути. Советую");
+                add(kMOOrderFight, L"Прямо туда, с боем по пути");
+                add(kMOWalk, L"По маршруту, не отвлекаясь на врагов");
+                add(kMOCamera, L"Только камера туда");
+            }
+            add(kMOExplain, L"Что ждёт игра");
+            break;
+        case kMQEnemies:
+            add(kMOSmart, L"Умная атака: каждый бьёт того, кого бьёт лучше. Советую");
+            add(kMOAttack, L"Атаковать ближайшего");
+            add(kMOCamera, L"Камера к ним");
+            break;
+        case kMQFlag: add(kMOCapture, L"Захватить флаг. Советую"); add(kMOCamera, L"Только камера туда"); break;
+        case kMQPickup:
+            add(kMOMove, L"Подобрать: идти прямо, с боем по пути. Советую");
+            add(kMOWalkFight, L"Подобрать: по маршруту, с боем по пути");
+            add(kMOCamera, L"Только камера туда");
+            break;
+    }
+    add(kMOSkip, L"Пропустить");
+    g_mInOptions = true;
+    Speak(L"Варианты: " + std::to_wstring(g_mo.size()) + L". " + g_mo[0].words + L", 1 из " + std::to_wstring(g_mo.size()) +
+              L". PageDown: другие, End: выбрать, Home: назад.",
+          true);
+}
+
+void MissionAnswer() {
+    MOption o = g_mo[g_moPos];
+    MQuestion q = g_mq[g_mqPos];
+    g_mInOptions = false;
+    LogLine(L"mission: answer " + o.words);
+    switch (o.kind) {
+        case kMOSelectAll:
+            AddRestOfArmy();  // every unit of yours that is not a building, as Q then the mod's addition
+            Sleep(400);
+            break;
+        case kMOWalk:
+        case kMOWalkFight:
+            if (q.kind == kMQPickup) {
+                // A pick-up is no "сейчас" step: a straight fight-move there (the route needs the step).
+                Speak(FightMove(q.x, q.y, q.z) ? std::wstring(L"Идут к предмету с боем") : L"Приказ не прошёл", true);
+                return;
+            }
+            if (FocusStep(q.id)) {
+                RouteStart();
+                g_routeFight = o.kind == kMOWalkFight;  // the first leg went as a move: the next ones fight
+                if (g_routeFight && !g_route.empty() && g_routeLeg < g_route.size()) {
+                    const RoutePoint& p = g_route[g_routeLeg];
+                    FightMove(p.x, p.y, 0);
+                    LogLine(L"mission: route with a fight on the way");
+                }
+            } else Speak(L"Шаг уже сменился", true);
+            return;  // the walk speaks for itself
+        case kMOOrderFight:
+            Speak(FightMove(q.x, q.y, q.z) ? std::wstring(L"Идут туда с боем по пути") : L"Приказ не прошёл", true);
+            return;
+        case kMOOrder:
+            if (FocusStep(q.id)) CameraOrOrder(true);
+            else Speak(L"Шаг уже сменился", true);
+            return;
+        case kMOCamera:
+            ScannerCameraToFree(q.x, q.y);
+            Speak(L"Камера там", true);
+            return;
+        case kMOExplain: {
+            std::wstring t = q.objective.empty() ? std::wstring() : ObjTraceExplain(q.objective);
+            if (t.empty() && FocusStep(q.id)) { DescribeCurrent(); return; }
+            Speak(t.empty() ? std::wstring(L"Подробностей нет") : t, true);
+            return;
+        }
+        case kMOSmart: TacticsSmartAttack(); return;
+        case kMOAttack: TacticsAttackNearest(); return;
+        case kMOCapture: {
+            uint32_t target = q.kind == kMQStep ? q.flag : q.addr;
+            float tx = q.kind == kMQStep ? q.fx : q.x, ty = q.kind == kMQStep ? q.fy : q.y, tz = q.kind == kMQStep ? q.fz : q.z;
+            uint32_t button = CommandsButtonPointer("Command_CaptureBuilding");
+            int r = button && target ? IssuePowerAtObject(button, target, tx, ty, tz) : 0;
+            Speak(r >= 0x410 && r <= 0x412 ? std::wstring(L"Захват идёт") : L"У выделенных нет команды захвата", true);
+            break;
+        }
+        case kMOMove:
+            // Pick-ups are taken by walking over them: a fight-move gets there and stops on the spot.
+            Speak(FightMove(q.x, q.y, q.z) ? std::wstring(L"Идут подобрать, с боем по пути") : L"Приказ не прошёл", true);
+            break;
+        case kMOSkip: Speak(L"Пропущено", true); break;
+    }
+    // The next question after the answered one.
+    MissionAdvise();
+    if (!g_mq.empty()) {
+        g_mqPos = (std::min)(g_mqPos + (o.kind == kMOSkip ? 1 : 0), (int)g_mq.size() - 1);
+        Speak(L"Дальше: " + g_mq[g_mqPos].text + L" " + std::to_wstring(g_mqPos + 1) + L" из " + std::to_wstring(g_mq.size()), false);
+    }
+}
+
+void MissionSay(bool interrupt) {
+    if (g_mq.empty()) { Speak(L"Советов нет: открытых заданий с местом и врагов рядом нет", interrupt); return; }
+    Speak(g_mq[g_mqPos].text + L" " + std::to_wstring(g_mqPos + 1) + L" из " + std::to_wstring(g_mq.size()), interrupt);
+}
+
+bool g_mKeyDown[256] = {};
+bool MPressed(int vk) {
+    bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
+    bool edge = down && !g_mKeyDown[vk];
+    g_mKeyDown[vk] = down;
+    return edge;
+}
+
+// The assistant's keys; true when they were its own (the scanner keys then rest).
+bool MissionKeys(bool gameFocused) {
+    bool f1 = MPressed(VK_F1);
+    bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+    bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+    if (!gameFocused || !MenuInBattle() || MenuOverlay() || CommandsActive()) {
+        if (g_mission && !MenuInBattle()) { g_mission = false; LogLine(L"mission: off (battle over)"); }
+        return false;
+    }
+    if (f1 && !ctrl && !shift) {
+        g_mission = !g_mission;
+        g_mInOptions = false;
+        LogLine(g_mission ? L"mission: on" : L"mission: off");
+        if (!g_mission) { Speak(L"Помощник миссии выключен", true); return true; }
+        g_mqPos = 0;
+        MissionAdvise();
+        Speak(L"Помощник миссии. Советов " + std::to_wstring(g_mq.size()) + L". PageDown: следующий, End: ответить, Shift+Home: что ждёт игра, F1: выключить.", true);
+        MissionSay(false);
+        return true;
+    }
+    if (!g_mission) return false;
+    bool next = MPressed(VK_NEXT), prev = MPressed(VK_PRIOR), home = MPressed(VK_HOME), end = MPressed(VK_END);
+    if (ctrl) return false;  // Ctrl+ keys stay the scanner's (Ctrl+End orders)
+    if (!next && !prev && !home && !end) return true;
+    int step = next ? 1 : -1;
+    if (g_mInOptions) {
+        int n = (int)g_mo.size();
+        if (next || prev) { g_moPos = (g_moPos + step + n) % n; Speak(g_mo[g_moPos].words + L", " + std::to_wstring(g_moPos + 1) + L" из " + std::to_wstring(n), true); }
+        else if (home && !shift) { g_mInOptions = false; Speak(L"Назад к советам", true); MissionSay(false); }
+        else if (end) MissionAnswer();
+        return true;
+    }
+    MissionAdvise();
+    int n = (int)g_mq.size();
+    if (!n) { MissionSay(true); return true; }
+    if (next || prev) { g_mqPos = (g_mqPos + step + n) % n; MissionSay(true); }
+    else if (home && shift) {
+        const MQuestion& q = g_mq[g_mqPos];
+        std::wstring t = q.objective.empty() ? std::wstring() : ObjTraceExplain(q.objective);
+        Speak(t.empty() ? std::wstring(L"Пояснений нет") : t, true);
+    } else if (home) MissionSay(true);
+    else if (end) MissionOpen();
+    return true;
+}
+
+}  // namespace
+
 void ScannerKeys(bool gameFocused) {
     SelectAllTick(gameFocused);
+    if (MissionKeys(gameFocused)) return;
     static const int keys[] = {VK_NEXT, VK_PRIOR, VK_HOME, VK_END, VK_OEM_PERIOD, VK_F7, VK_OEM_4, VK_OEM_6};
     if (!gameFocused || !MenuInBattle() || CommandsActive()) {
         for (int vk : keys) g_keyDown[vk] = false;
