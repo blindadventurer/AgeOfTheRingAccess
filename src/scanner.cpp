@@ -5482,6 +5482,12 @@ void MissionAdvise() {
         if (e.category == kTargets && e.group == "#C") steps.push_back(&e);
     std::stable_sort(steps.begin(), steps.end(), [](const Entry* a, const Entry* b) { return a->order < b->order; });
     for (const Entry* e : steps) {
+        // Two open objectives with one step (Pelargir's "Destroy the Haradrim forces" and "Reclaim all guard
+        // towers" both start at tower 2, tools\audit_assist.py 2026-11-30): one question, the first.
+        bool twice = false;
+        for (const MQuestion& p : g_mq)
+            if (p.kind == kMQStep && e->placed && p.placed && std::hypot(p.x - e->x, p.y - e->y) < 10.f) twice = true;
+        if (twice) continue;
         MQuestion q;
         q.kind = kMQStep;
         q.id = e->id;
@@ -5585,6 +5591,10 @@ void MissionOpen() {
                 add(kMOOrderFight, L"Прямо туда, с боем по пути");
                 add(kMOWalk, L"По маршруту, не отвлекаясь на врагов");
                 add(kMOCamera, L"Только камера туда");
+            } else {
+                // No place on the map: a fight, a hold, a hero's level (tools\audit_assist.py "fight"). The act the
+                // assistant can carry out is the fight with the enemies near the selected units.
+                add(kMOSmart, L"Сражаться: умная атака по врагам рядом");
             }
             add(kMOExplain, L"Что ждёт игра");
             break;

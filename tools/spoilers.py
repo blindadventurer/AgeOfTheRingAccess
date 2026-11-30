@@ -46,6 +46,8 @@ def unspoil(words, shown=""):
         if eng not in ok:
             out = rx.sub("", out)
     out = _EVENT_WITH_INDEX.sub("", out)
+    out = re.sub(r"\b(?:team\s*)?Player_?\d*\b", "", out)  # "(для teamPlayer_2)": the player's own team
+    out = re.sub(r"\s+(?:of|of the|the)\s*(?=$|[,)»])", "", out)  # "Mouth of Sauron" -> "Mouth of" -> "Mouth"
     # Tidy what the cuts left: "DG  , Swords", ", Frodo", "Frodo - ", "'s Sanctum".
     out = re.sub(r"\s+", " ", out)
     out = re.sub(r"\s+([,)])", r"\1", out)
@@ -89,5 +91,5 @@ def clean_words(words, shown="", empty="место задания"):
     if m:
         name = unspoil(m.group(1), shown)
         who = re.sub(r"\(для\s*\)", "", " (" + unspoil(m.group(2).strip()[1:-1], shown) + ")")  # "(для Wave 01 Orcs)"
-        return (name or empty) + (who if who.strip() not in ("()", "(для)") else "")
+        return (name or empty) + (who if who.strip() not in ("", "()", "(для)") else "")
     return unspoil(words, shown) or empty

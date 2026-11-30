@@ -133,9 +133,9 @@ C 0 0 0 text |||разбить отряд врагов
 S Cinematic - Plateau - End | once
 C 0 0 0 timer Cinematic - Plateau - End|||
 S Cinematic - Plateau - Start | once
-C 0 0 0 enter AT - Troll Plateau|||дойти до места «AT, Troll Plateau» (Rogash)
-C 1 0 0 enter AT - Troll Plateau|||дойти до места «AT, Troll Plateau»
-C 2 0 0 enter AT - Troll Plateau|||дойти до места «AT, Troll Plateau» (Morgomir)
+C 0 0 0 enter AT - Troll Plateau|||дойти до места «Troll Plateau» (Rogash)
+C 1 0 0 enter AT - Troll Plateau|||дойти до места «Troll Plateau»
+C 2 0 0 enter AT - Troll Plateau|||дойти до места «Troll Plateau» (Morgomir)
 S Cinematic - Plateau - Timers | once
 C 0 0 0 timer Cinematic - Plateau - Timers|||
 S Cinematic - Rogash - End | once
@@ -163,7 +163,7 @@ C 0 0 0 text |||уничтожить: Rogash
 C 0 1 0 text |||уничтожить: Rogash
 C 0 2 0 text |||уничтожить: Surrender Monkeys
 S Objective 5 | once
-C 0 0 0 enter AT - Troll Plateau|||дойти до места «AT, Troll Plateau» (Rogash)
+C 0 0 0 enter AT - Troll Plateau|||дойти до места «Troll Plateau» (Rogash)
 S Objective 6 | once
 C 0 0 0 text |||уничтожить: Plateau Swordsman 1
 C 0 1 0 text |||уничтожить: Plateau Swordsman 2
@@ -257,7 +257,7 @@ C 0 1 0 flag Flag - Prince's 2nd Group Destroyed||1|
 S Check Objective 4 - Prince Only
 C 0 0 0 flag Flag - Prince Army Destroyed||1|
 S Objective 01 Complete | once
-C 0 0 0 enter AT - Royal Barrow Summit|||дойти до места «AT, Royal Barrow Summit» (Hwaldar)
+C 0 0 0 enter AT - Royal Barrow Summit|||дойти до места «Royal Barrow Summit» (Hwaldar)
 S Objective 02 Complete | once
 C 0 0 0 flag Flag - Initial Wave Defeated||1|
 S Objective 03 Complete | once
@@ -309,17 +309,17 @@ C 0 0 0 skip |||
 S Cinematic - Intro - Timers | once
 C 0 0 0 timer Cinematic - Intro - Timers|||
 S Counter - Barrow 1
-C 0 0 0 area Barrow 1 area (South East)|||дойти до места «Barrow 1 area (South East)» (войска)
+C 0 0 0 area Barrow 1 area (South East)|||дойти до места «Barrow 1 (South East)» (войска)
 S Counter - Barrow 2
-C 0 0 0 area Barrow 2 area (East)|||дойти до места «Barrow 2 area (East)» (войска)
+C 0 0 0 area Barrow 2 area (East)|||дойти до места «Barrow 2 (East)» (войска)
 S Counter - Barrow 3
-C 0 0 0 area Barrow 3 area (North East)|||дойти до места «Barrow 3 area (North East)» (войска)
+C 0 0 0 area Barrow 3 area (North East)|||дойти до места «Barrow 3 (North East)» (войска)
 S Counter - Barrow 4
-C 0 0 0 area Barrow 4 area (North West)|||дойти до места «Barrow 4 area (North West)» (войска)
+C 0 0 0 area Barrow 4 area (North West)|||дойти до места «Barrow 4 (North West)» (войска)
 S Counter - Barrow 5
-C 0 0 0 area Barrow 5 area (center)|||дойти до места «Barrow 5 area (center)» (войска)
+C 0 0 0 area Barrow 5 area (center)|||дойти до места «Barrow 5 (center)» (войска)
 S Counter - Barrow 6
-C 0 0 0 area Barrow 6 area (South)|||дойти до места «Barrow 6 area (South)» (войска)
+C 0 0 0 area Barrow 6 area (South)|||дойти до места «Barrow 6 (South)» (войска)
 S Counter - Barrow 7 (special)
 C 0 0 0 area Barrow 7 peak (Royal Barrow)|||дойти до места «Barrow 7 peak (Royal Barrow)» (войска)
 S Daybreak Timer, Soul Counter - ON - Normal | once
@@ -327,7 +327,7 @@ C 0 0 0 timer Timer - Objective 01 reveal|||
 S Mission Lost | once
 C 0 0 0 timer Timer - Daybreak|||
 S Mission Lost - Player Wiped Out | once
-C 0 0 0 text |||MissionCriticalUnits (вы) ровно 0
+C 0 0 0 text |||
 S Objective 01 Complete | once
 C 0 0 0 counter Counter - Souls Corrupted|3|998|
 S Objective 02 Complete
@@ -409,7 +409,7 @@ O SCRIPT:CARNDUMOBJECTIVE2PT2 = Objectives - Complete 03
 S Objectives - Complete 01-02 | once
 C 0 0 0 text |||разбить отряд: Final - Army
 S Objectives - Complete 03 | once
-C 0 0 0 text |||Signal Tower 1 у игрока вы
+C 0 0 0 text |||
 
 [map ang dark eye]
 O SCRIPT:GOAL_DARKEYE_01 = Objective 1 complete
@@ -431,7 +431,7 @@ C 0 0 0 text |||ранить: Arveleg
 S Cinematic - Shard - End | once
 C 0 0 0 timer Cinematic - Shard - End|||
 S Cinematic - Shard - Intro | once
-C 0 0 0 area Site 7 Guard Area|||дойти до места «Site 7 Guard Area» (войска)
+C 0 0 0 area Site 7 Guard Area|||дойти до места «Site 7 Guard» (войска)
 C 1 0 0 timer TIMER - Start Shard Recovery|||
 S Cinematic - Shard - Timers | once
 C 0 0 0 timer Cinematic - Shard - Timers|||
@@ -481,9 +481,9 @@ C 0 2 0 counter COUNTER - ARNOR SHARDS|2|3|
 S Objective 1 complete | once
 C 0 0 0 flag FLAG - Arveleg Dead||1|
 S Objective 2 complete
-C 0 0 0 text |||в зоне AREA - STARTING: AdventureAngmarFortress (вы) не меньше 1
-C 0 1 0 text |||в зоне AREA - STARTING: AngmarBastion (вы) не меньше 1
-C 0 2 0 text |||в зоне AREA - STARTING: AngmarMill (вы) не меньше 1
+C 0 0 0 text |||
+C 0 1 0 text |||
+C 0 2 0 text |||
 S Objective 3 Complete | once
 C 0 0 0 counter COUNTER - Shards|3|4|
 C 1 0 0 flag Shard Cine Over||1|
@@ -545,9 +545,9 @@ C 0 0 0 text |||разбить отряд: Elves Team 1
 S Objective Completed Enter the City | once
 C 0 0 0 area Area  - City Center|||дойти до места «City Center» (войска)
 C 0 1 0 area AREA - CITY|||дойти до места «CITY» (войска)
-C 1 0 0 area Area - City Right Guard Area|||дойти до места «City Right Guard Area» (войска)
+C 1 0 0 area Area - City Right Guard Area|||дойти до места «City Right Guard» (войска)
 C 1 1 0 area AREA - CITY|||дойти до места «CITY» (войска)
-C 2 0 0 area Area  - City Left Guard Area|||дойти до места «City Left Guard Area» (войска)
+C 2 0 0 area Area  - City Left Guard Area|||дойти до места «City Left Guard» (войска)
 C 2 1 0 area AREA - CITY|||дойти до места «CITY» (войска)
 S Objective complete citadel | once
 C 0 0 0 text |||уничтожить: THE BUILDING
@@ -564,10 +564,10 @@ O SCRIPT:GUNDABAD_OBJ_3 = Complete Head Pile objective
 O SCRIPT:GUNDABAD_OBJ_6 = Dominate Complete|Battle Towers Destroyed
 S Battle Towers Destroyed | once
 C 0 0 0 text |||уничтожить: Battle Tower 01
-C 0 1 0 text |||уничтожить: BattleTower 02
-C 0 2 0 text |||уничтожить: BattleTower 03
-C 0 3 0 text |||уничтожить: BattleTower 04
-C 0 4 0 text |||уничтожить: BattleTower 05
+C 0 1 0 text |||уничтожить: Battle Tower 02
+C 0 2 0 text |||уничтожить: Battle Tower 03
+C 0 3 0 text |||уничтожить: Battle Tower 04
+C 0 4 0 text |||уничтожить: Battle Tower 05
 S Cinematic - Intro - End | once
 C 0 0 0 timer Cinematic - Intro - End|||
 S Cinematic - Intro - Start | once
@@ -619,8 +619,8 @@ C 0 0 0 skip |||
 S Cinematic - Intro - Timers | once
 C 0 0 0 timer Cinematic - Intro - Timers|||
 S Hwaldar's Crew Joins Up | once
-C 0 0 0 area AT - Free Hwaldar|||дойти до места «AT, Free Hwaldar» (Hwaldar's Crew 1)
-C 1 0 0 area AT - Free Hwaldar|||дойти до места «AT, Free Hwaldar» (Hwaldar's Crew 2)
+C 0 0 0 area AT - Free Hwaldar|||дойти до места «Free Hwaldar» (Hwaldar's Crew 1)
+C 1 0 0 area AT - Free Hwaldar|||дойти до места «Free Hwaldar» (Hwaldar's Crew 2)
 S Map Setup | once
 C 0 0 0 skip |||
 S NE Village Cleared | once
@@ -632,7 +632,7 @@ C 0 0 0 text |||уничтожить: North Fortress
 S Objective 01 Complete | once
 C 0 0 0 counter NumVillagesCleared|2|4|
 S Objective 02 Complete | once
-C 0 0 0 text |||Hwaldar у игрока вы
+C 0 0 0 text |||
 C 0 1 0 flag Flag - Intro Cine Over||1|
 S Objective 04 Complete | once
 C 0 0 0 text |||уничтожить: King Argeleb
@@ -668,7 +668,7 @@ S Ulf Freed - Guards Killed Dialogue Pt2 | once
 C 0 0 0 timer Audio - Ulf Freed Dialogue Pt2|||
 C 0 1 0 flag Rebellion Raised||0|
 S Ulf Freed - Guards Killed Dialogue Setup | once
-C 0 0 0 text |||Hwaldar у игрока вы
+C 0 0 0 text |||
 C 0 1 0 text |||разбить отряд: Arnor Outpost Garrison
 C 0 2 0 flag Hwaldar Freed||1|
 C 0 3 0 timer Ulf Freed - Guards Killed Dialogue Setup|||
@@ -712,13 +712,13 @@ S Cinematic - Boat - Start | once
 C 0 0 0 area Frodo - Boats|||дойти до места «Frodo, Boats» (войска)
 C 0 1 0 flag Frodo - Start||1|
 S Cinematic - Boromir Intro - Start - Ravine | once
-C 0 0 0 area Cinematic - Boromir Trigger 01|||дойти до места «Boromir Trigger 01» (войска)
+C 0 0 0 area Cinematic - Boromir Trigger 01|||дойти до места «Boromir 01» (войска)
 S Cinematic - Boromir Intro - Start - Stairs | once
-C 0 0 0 area Cinematic - Boromir Trigger 02|||дойти до места «Boromir Trigger 02» (войска)
+C 0 0 0 area Cinematic - Boromir Trigger 02|||дойти до места «Boromir 02» (войска)
 S Cinematic - Boromir Intro - Survived | once
-C 0 0 0 area Cinematic - Boromir Trigger 01|||дойти до места «Boromir Trigger 01» (войска)
+C 0 0 0 area Cinematic - Boromir Trigger 01|||дойти до места «Boromir 01» (войска)
 C 0 1 0 text |||Boromir должен уцелеть
-C 1 0 0 area Cinematic - Boromir Trigger 02|||дойти до места «Boromir Trigger 02» (войска)
+C 1 0 0 area Cinematic - Boromir Trigger 02|||дойти до места «Boromir 02» (войска)
 C 1 1 0 text |||Boromir должен уцелеть
 S Cinematic - Boromir Outro - Start (Alive) | once
 C 0 0 0 timer Cinematic - Boromir Outro - Start|||
@@ -735,8 +735,8 @@ C 2 0 0 flag Debug - Boromir Outro Dead||1|
 S Cinematic - Boromir Outro - Timers (Alive) | once
 C 0 0 0 timer Cinematic - Boromir Outro - Timers|||
 C 0 1 0 flag Flag - Boromir Dead||0|
-C 0 2 0 area Cinematic - Boromir Alive Area|||дойти до места «Boromir Alive Area» (Aragorn)
-C 0 3 0 area Cinematic - Boromir Alive Area|||дойти до места «Boromir Alive Area» (Boromir)
+C 0 2 0 area Cinematic - Boromir Alive Area|||дойти до места «Boromir Alive» (Aragorn)
+C 0 3 0 area Cinematic - Boromir Alive Area|||дойти до места «Boromir Alive» (Boromir)
 C 1 0 0 timer Cinematic - Boromir Outro - Timers|||
 C 1 1 0 flag Flag - Boromir Dead||0|
 C 1 2 0 timer Cinematic - Boromir Outro - Failsafe|||
@@ -900,7 +900,7 @@ C 0 0 0 timer Cinematic - Final - Timers|||
 S Cinematic - Khren Tak - End | once
 C 0 0 0 timer Cinematic - Khren Tak - End|||
 S Cinematic - Khren Tak - Start | once
-C 0 0 0 area Area - Outskirts - Khren Tak Trigger|||дойти до места «Outskirts, Khren Tak Trigger» (войска)
+C 0 0 0 area Area - Outskirts - Khren Tak Trigger|||дойти до места «Outskirts, Khren Tak» (войска)
 S Cinematic - Khren Tak - Timers | once
 C 0 0 0 timer Cinematic - Khren Tak - Timers|||
 S Cinematic - Outskirts - End | once
@@ -1869,9 +1869,9 @@ C 4 3 0 timer Setup - Merge Delay|||
 S MOS - Dies - Kill | once
 C 0 0 0 timer MOS - Dies - Kill|||
 S MOS - Dies - Trigger | once
-C 0 0 0 text |||ранить: Mouth of
+C 0 0 0 text |||ранить: Mouth
 C 0 1 0 flag Flag - MOS 02 - Started||1|
-C 1 0 0 text |||уничтожить: Mouth of
+C 1 0 0 text |||уничтожить: Mouth
 C 1 1 0 flag Flag - MOS 02 - Started||1|
 S MOS - Fake Defeat
 C 0 0 0 flag Flag - MOS Final Round||1|
@@ -1880,7 +1880,7 @@ C 0 2 0 text |||
 C 1 0 0 flag Flag - MOS Final Round||1|
 C 1 1 0 flag Flag - MOS Wounded||1|
 S MOS - Indestructible
-C 0 0 0 text |||ранить: Mouth of
+C 0 0 0 text |||ранить: Mouth
 C 0 1 0 flag Flag - Sauron - Complete||0|
 S MOS - Return 03
 C 0 0 0 text |||разбить отряд: Vanguard 03
@@ -1963,64 +1963,64 @@ S Setup - Capture Count 01 | once
 C 0 0 0 flag Flag - Setup Area Full Heroes 01||1|
 C 0 1 0 flag Flag - Setup Area Full Troops 01||1|
 S Setup - Capture Count 01 Heroes | once
-C 0 0 0 text |||в зоне Area - Slag - Defend Outer 01: Object List - Setup Only Heroes (PlyrAlly) не меньше 2
-C 1 0 0 text |||в зоне Area - Slag - Defend Outer 01: Object List - Setup Only Heroes (PlyrAlly) не меньше 1
+C 0 0 0 text |||
+C 1 0 0 text |||
 C 1 1 0 counter Counter - Setup Heroes Transferred|3|8|
 C 2 0 0 flag Flag - Setup Area Full Heroes Failsafe||1|
 S Setup - Capture Count 01 Troops | once
-C 0 0 0 text |||в зоне Area - Slag - Defend Outer 01: Object List - Setup (PlyrAlly) не меньше 5
+C 0 0 0 text |||
 S Setup - Capture Count 02 | once
 C 0 0 0 flag Flag - Setup Area Full Heroes 02||1|
 C 0 1 0 flag Flag - Setup Area Full Troops 02||1|
 S Setup - Capture Count 02 Heroes | once
-C 0 0 0 text |||в зоне Area - Slag - Defend Outer 02: Object List - Setup Only Heroes (PlyrAlly) не меньше 2
-C 1 0 0 text |||в зоне Area - Slag - Defend Outer 02: Object List - Setup Only Heroes (PlyrAlly) не меньше 1
+C 0 0 0 text |||
+C 1 0 0 text |||
 C 1 1 0 counter Counter - Setup Heroes Transferred|3|8|
 C 2 0 0 flag Flag - Setup Area Full Heroes Failsafe||1|
 S Setup - Capture Count 02 Troops | once
-C 0 0 0 text |||в зоне Area - Slag - Defend Outer 02: Object List - Setup (PlyrAlly) не меньше 5
+C 0 0 0 text |||
 S Setup - Capture Count 03 | once
 C 0 0 0 flag Flag - Setup Area Full Heroes 03||1|
 C 0 1 0 flag Flag - Setup Area Full Troops 03||1|
 S Setup - Capture Count 03 Heroes | once
-C 0 0 0 text |||в зоне Area - Slag - Defend Outer 03: Object List - Setup Only Heroes (PlyrAlly) не меньше 2
-C 1 0 0 text |||в зоне Area - Slag - Defend Outer 03: Object List - Setup Only Heroes (PlyrAlly) не меньше 1
+C 0 0 0 text |||
+C 1 0 0 text |||
 C 1 1 0 counter Counter - Setup Heroes Transferred|3|8|
 C 2 0 0 flag Flag - Setup Area Full Heroes Failsafe||1|
 S Setup - Capture Count 03 Troops | once
-C 0 0 0 text |||в зоне Area - Slag - Defend Outer 03: Object List - Setup (PlyrAlly) не меньше 5
+C 0 0 0 text |||
 S Setup - Capture Count 04 | once
 C 0 0 0 flag Flag - Setup Area Full Heroes 04||1|
 C 0 1 0 flag Flag - Setup Area Full Troops 04||1|
 S Setup - Capture Count 04 Heroes | once
-C 0 0 0 text |||в зоне Area - Slag - Defend Outer 04: Object List - Setup Only Heroes (PlyrAlly) не меньше 2
-C 1 0 0 text |||в зоне Area - Slag - Defend Outer 04: Object List - Setup Only Heroes (PlyrAlly) не меньше 1
+C 0 0 0 text |||
+C 1 0 0 text |||
 C 1 1 0 counter Counter - Setup Heroes Transferred|3|8|
 C 2 0 0 flag Flag - Setup Area Full Heroes Failsafe||1|
 S Setup - Capture Count 04 Troops | once
-C 0 0 0 text |||в зоне Area - Slag - Defend Outer 04: Object List - Setup (PlyrAlly) не меньше 5
+C 0 0 0 text |||
 S Setup - Capture Count 05 | once
 C 0 0 0 flag Flag - Setup Area Full Heroes 05||1|
 C 0 1 0 flag Flag - Setup Area Full Troops 05||1|
 S Setup - Capture Count 05 Heroes | once
-C 0 0 0 text |||в зоне Area - Slag - Defend Outer 05: Object List - Setup Only Heroes (PlyrAlly) не меньше 2
-C 1 0 0 text |||в зоне Area - Slag - Defend Outer 05: Object List - Setup Only Heroes (PlyrAlly) не меньше 1
+C 0 0 0 text |||
+C 1 0 0 text |||
 C 1 1 0 counter Counter - Setup Heroes Transferred|3|8|
 C 2 0 0 flag Flag - Setup Area Full Heroes Failsafe||1|
 S Setup - Capture Count 05 Troops | once
-C 0 0 0 text |||в зоне Area - Slag - Defend Outer 05: Object List - Setup (PlyrAlly) не меньше 5
+C 0 0 0 text |||
 S Setup - Capture Count Run | once
 C 0 0 0 skip |||
 S Setup - Capture Failsafe - Heroes Trigger | once
-C 0 0 0 text |||Object List - Setup Only Heroes (вы) ровно 0
+C 0 0 0 text |||
 S Setup - Capture Failsafe - Troops Start | once
 C 0 0 0 flag Flag - Setup Phase||1|
 C 0 1 0 timer Setup - Capture Failsafe - Troops Start|||
 S Setup - Capture Failsafe - Troops Trigger | once
-C 0 0 0 text |||Object List - Setup (вы) ровно 0
+C 0 0 0 text |||
 C 0 1 0 flag Flag - Setup Phase||1|
 C 0 2 0 flag Flag - Setup All Defences Ready||0|
-C 1 0 0 text |||Object List - Setup (PlyrAlly) ровно 25
+C 1 0 0 text |||
 C 1 1 0 flag Flag - Setup Phase||1|
 C 1 2 0 flag Flag - Setup All Defences Ready||0|
 S Setup - Complete | once
@@ -2328,7 +2328,7 @@ C 0 0 0 counter Counter - Cirith - Civil Orcs Found|3|29|
 S Bonus Objetive 03 - Complete | once
 C 0 0 0 flag Bonus Objective 03||1|
 S Cinematic - Boss Intro - Start | once
-C 0 0 0 enter Area - Shelob - Shelob Area Reveal|||дойти до места «Area Reveal» (Sam)
+C 0 0 0 enter Area - Shelob - Shelob Area Reveal|||дойти до места задания (Sam)
 S Cinematic - Cirith - Fight - End | once
 C 0 0 0 timer Cinematic - Cirith - Fight - End|||
 S Cinematic - Cirith - Fight - Start | once
@@ -2737,22 +2737,22 @@ C 0 0 0 timer Bilbo - End - Teleport|||
 S Bilbo - End - Temp
 C 0 0 0 skip |||
 S Bilbo - End - Trigger | once
-C 0 0 0 area Bilbo - End Trigger|||дойти до места «Bilbo, End Trigger» (войска)
+C 0 0 0 area Bilbo - End Trigger|||дойти до места «Bilbo, End» (войска)
 C 0 1 0 text |||
 S Bilbo - End - Trigger2 | once
-C 0 0 0 area Bilbo - End Trigger|||дойти до места «Bilbo, End Trigger» (войска)
+C 0 0 0 area Bilbo - End Trigger|||дойти до места «Bilbo, End» (войска)
 C 0 1 1 text |||
 S Bilbo - Question - Timers | once
 C 0 0 0 timer Bilbo - Question|||
 S Bilbo - Riddle 01 - Answer Correct
 C 0 0 0 timer Bilbo - Answer Time 01|||
-C 0 1 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Area Answer 01» (Bilbo)
+C 0 1 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Answer 01» (Bilbo)
 C 0 2 0 counter Bilbo - Answer Randomiser 01|2|1|
 C 1 0 0 timer Bilbo - Answer Time 01|||
-C 1 1 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Area Answer 01» (Bilbo)
+C 1 1 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Answer 01» (Bilbo)
 C 1 2 0 counter Bilbo - Answer Randomiser 01|2|2|
 C 2 0 0 timer Bilbo - Answer Time 01|||
-C 2 1 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Area Answer 03» (Bilbo)
+C 2 1 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Answer 03» (Bilbo)
 C 2 2 0 counter Bilbo - Answer Randomiser 01|2|3|
 S Bilbo - Riddle 01 - Answer Failed
 C 0 0 0 timer Bilbo - Answer Time 01|||
@@ -2772,13 +2772,13 @@ S Bilbo - Riddle 01 - Timers 02 | once
 C 0 0 0 flag Bilbo - Riddle 01 Answered||1|
 S Bilbo - Riddle 02 - Answer Correct
 C 0 0 0 timer Bilbo - Answer Time 02|||
-C 0 1 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Area Answer 03» (Bilbo)
+C 0 1 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Answer 03» (Bilbo)
 C 0 2 0 counter Bilbo - Answer Randomiser 02|2|1|
 C 1 0 0 timer Bilbo - Answer Time 02|||
-C 1 1 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Area Answer 01» (Bilbo)
+C 1 1 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Answer 01» (Bilbo)
 C 1 2 0 counter Bilbo - Answer Randomiser 02|2|2|
 C 2 0 0 timer Bilbo - Answer Time 02|||
-C 2 1 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Area Answer 02» (Bilbo)
+C 2 1 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Answer 02» (Bilbo)
 C 2 2 0 counter Bilbo - Answer Randomiser 02|2|3|
 S Bilbo - Riddle 02 - Answer Failed
 C 0 0 0 timer Bilbo - Answer Time 02|||
@@ -2798,13 +2798,13 @@ S Bilbo - Riddle 02 - Timers 02 | once
 C 0 0 0 flag Bilbo - Riddle 02 Answered||1|
 S Bilbo - Riddle 03 - Answer Correct
 C 0 0 0 timer Bilbo - Answer Time 03|||
-C 0 1 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Area Answer 02» (Bilbo)
+C 0 1 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Answer 02» (Bilbo)
 C 0 2 0 counter Bilbo - Answer Randomiser 03|2|1|
 C 1 0 0 timer Bilbo - Answer Time 03|||
-C 1 1 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Area Answer 02» (Bilbo)
+C 1 1 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Answer 02» (Bilbo)
 C 1 2 0 counter Bilbo - Answer Randomiser 03|2|2|
 C 2 0 0 timer Bilbo - Answer Time 03|||
-C 2 1 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Area Answer 03» (Bilbo)
+C 2 1 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Answer 03» (Bilbo)
 C 2 2 0 counter Bilbo - Answer Randomiser 03|2|3|
 S Bilbo - Riddle 03 - Answer Failed
 C 0 0 0 timer Bilbo - Answer Time 03|||
@@ -2825,97 +2825,97 @@ C 0 0 0 flag Bilbo - Riddle 03 Answered||1|
 S Bilbo - Riddle Check | once
 C 0 0 0 skip |||
 S Bilbo - Riddle Check - Bat
-C 0 0 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Area Answer 02» (Bilbo)
+C 0 0 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Answer 02» (Bilbo)
 C 0 1 0 counter Bilbo - Answer Randomiser 02|2|1|
 C 0 2 0 flag Bilbo - Riddle 01 Answered||1|
 C 0 3 0 flag Bilbo - Riddle 02 Answered||0|
 C 0 4 0 flag Bilbo - Riddle 03 Answered||0|
-C 1 0 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Area Answer 03» (Bilbo)
+C 1 0 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Answer 03» (Bilbo)
 C 1 1 0 counter Bilbo - Answer Randomiser 02|2|2|
 C 1 2 0 flag Bilbo - Riddle 01 Answered||1|
 C 1 3 0 flag Bilbo - Riddle 02 Answered||0|
 C 1 4 0 flag Bilbo - Riddle 03 Answered||0|
-C 2 0 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Area Answer 01» (Bilbo)
+C 2 0 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Answer 01» (Bilbo)
 C 2 1 0 counter Bilbo - Answer Randomiser 02|2|3|
 C 2 2 0 flag Bilbo - Riddle 01 Answered||1|
 C 2 3 0 flag Bilbo - Riddle 02 Answered||0|
 C 2 4 0 flag Bilbo - Riddle 03 Answered||0|
 S Bilbo - Riddle Check - Castle
-C 0 0 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Area Answer 02» (Bilbo)
+C 0 0 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Answer 02» (Bilbo)
 C 0 1 0 counter Bilbo - Answer Randomiser 01|2|1|
 C 0 2 0 flag Bilbo - Riddle 01 Answered||0|
 C 0 3 0 flag Bilbo - Riddle 02 Answered||0|
 C 0 4 0 flag Bilbo - Riddle 03 Answered||0|
-C 1 0 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Area Answer 03» (Bilbo)
+C 1 0 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Answer 03» (Bilbo)
 C 1 1 0 counter Bilbo - Answer Randomiser 01|2|2|
 C 1 2 0 flag Bilbo - Riddle 01 Answered||0|
 C 1 3 0 flag Bilbo - Riddle 02 Answered||0|
 C 1 4 0 flag Bilbo - Riddle 03 Answered||0|
-C 2 0 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Area Answer 01» (Bilbo)
+C 2 0 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Answer 01» (Bilbo)
 C 2 1 0 counter Bilbo - Answer Randomiser 01|2|3|
 C 2 2 0 flag Bilbo - Riddle 01 Answered||0|
 C 2 3 0 flag Bilbo - Riddle 02 Answered||0|
 C 2 4 0 flag Bilbo - Riddle 03 Answered||0|
 S Bilbo - Riddle Check - Frost
-C 0 0 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Area Answer 01» (Bilbo)
+C 0 0 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Answer 01» (Bilbo)
 C 0 1 0 counter Bilbo - Answer Randomiser 02|2|1|
 C 0 2 0 flag Bilbo - Riddle 01 Answered||1|
 C 0 3 0 flag Bilbo - Riddle 02 Answered||0|
 C 0 4 0 flag Bilbo - Riddle 03 Answered||0|
-C 1 0 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Area Answer 02» (Bilbo)
+C 1 0 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Answer 02» (Bilbo)
 C 1 1 0 counter Bilbo - Answer Randomiser 02|2|2|
 C 1 2 0 flag Bilbo - Riddle 01 Answered||1|
 C 1 3 0 flag Bilbo - Riddle 02 Answered||0|
 C 1 4 0 flag Bilbo - Riddle 03 Answered||0|
-C 2 0 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Area Answer 03» (Bilbo)
+C 2 0 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Answer 03» (Bilbo)
 C 2 1 0 counter Bilbo - Answer Randomiser 02|2|3|
 C 2 2 0 flag Bilbo - Riddle 01 Answered||1|
 C 2 3 0 flag Bilbo - Riddle 02 Answered||0|
 C 2 4 0 flag Bilbo - Riddle 03 Answered||0|
 S Bilbo - Riddle Check - Sea
-C 0 0 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Area Answer 01» (Bilbo)
+C 0 0 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Answer 01» (Bilbo)
 C 0 1 0 counter Bilbo - Answer Randomiser 03|2|1|
 C 0 2 0 flag Bilbo - Riddle 01 Answered||1|
 C 0 3 0 flag Bilbo - Riddle 02 Answered||1|
 C 0 4 0 flag Bilbo - Riddle 03 Answered||0|
-C 1 0 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Area Answer 03» (Bilbo)
+C 1 0 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Answer 03» (Bilbo)
 C 1 1 0 counter Bilbo - Answer Randomiser 03|2|2|
 C 1 2 0 flag Bilbo - Riddle 01 Answered||1|
 C 1 3 0 flag Bilbo - Riddle 02 Answered||1|
 C 1 4 0 flag Bilbo - Riddle 03 Answered||0|
-C 2 0 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Area Answer 02» (Bilbo)
+C 2 0 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Answer 02» (Bilbo)
 C 2 1 0 counter Bilbo - Answer Randomiser 03|2|3|
 C 2 2 0 flag Bilbo - Riddle 01 Answered||1|
 C 2 3 0 flag Bilbo - Riddle 02 Answered||1|
 C 2 4 0 flag Bilbo - Riddle 03 Answered||0|
 S Bilbo - Riddle Check - Sun
-C 0 0 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Area Answer 03» (Bilbo)
+C 0 0 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Answer 03» (Bilbo)
 C 0 1 0 counter Bilbo - Answer Randomiser 03|2|1|
 C 0 2 0 flag Bilbo - Riddle 01 Answered||1|
 C 0 3 0 flag Bilbo - Riddle 02 Answered||1|
 C 0 4 0 flag Bilbo - Riddle 03 Answered||0|
-C 1 0 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Area Answer 01» (Bilbo)
+C 1 0 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Answer 01» (Bilbo)
 C 1 1 0 counter Bilbo - Answer Randomiser 03|2|2|
 C 1 2 0 flag Bilbo - Riddle 01 Answered||1|
 C 1 3 0 flag Bilbo - Riddle 02 Answered||1|
 C 1 4 0 flag Bilbo - Riddle 03 Answered||0|
-C 2 0 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Area Answer 01» (Bilbo)
+C 2 0 0 area Gollum - Area Answer 01|||дойти до места «Gollum, Answer 01» (Bilbo)
 C 2 1 0 counter Bilbo - Answer Randomiser 03|2|3|
 C 2 2 0 flag Bilbo - Riddle 01 Answered||1|
 C 2 3 0 flag Bilbo - Riddle 02 Answered||1|
 C 2 4 0 flag Bilbo - Riddle 03 Answered||0|
 S Bilbo - Riddle Check - Tree
-C 0 0 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Area Answer 03» (Bilbo)
+C 0 0 0 area Gollum - Area Answer 03|||дойти до места «Gollum, Answer 03» (Bilbo)
 C 0 1 0 counter Bilbo - Answer Randomiser 01|2|1|
 C 0 2 0 flag Bilbo - Riddle 01 Answered||0|
 C 0 3 0 flag Bilbo - Riddle 02 Answered||0|
 C 0 4 0 flag Bilbo - Riddle 03 Answered||0|
-C 1 0 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Area Answer 02» (Bilbo)
+C 1 0 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Answer 02» (Bilbo)
 C 1 1 0 counter Bilbo - Answer Randomiser 01|2|2|
 C 1 2 0 flag Bilbo - Riddle 01 Answered||0|
 C 1 3 0 flag Bilbo - Riddle 02 Answered||0|
 C 1 4 0 flag Bilbo - Riddle 03 Answered||0|
-C 2 0 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Area Answer 02» (Bilbo)
+C 2 0 0 area Gollum - Area Answer 02|||дойти до места «Gollum, Answer 02» (Bilbo)
 C 2 1 0 counter Bilbo - Answer Randomiser 01|2|3|
 C 2 2 0 flag Bilbo - Riddle 01 Answered||0|
 C 2 3 0 flag Bilbo - Riddle 02 Answered||0|
@@ -2999,7 +2999,7 @@ C 0 0 0 timer Gladden - Area 01 - Search|||
 S Gladden - Area 01 - Stop | once
 C 0 0 0 counter Gladden - Orcs Killed|3|6|
 S Gladden - Area 01 - Trigger | once
-C 0 0 0 area Gladden - Area 01 - Defence Area|||дойти до места «Gladden, Defence Area» (войска)
+C 0 0 0 area Gladden - Area 01 - Defence Area|||дойти до места «Gladden, Defence» (войска)
 C 0 1 0 flag Gladden - Intro Complete||1|
 S Gladden - Area 02 - Clear
 C 0 0 0 counter Gladden - Persuers 01 Dead|2|0|
@@ -3018,7 +3018,7 @@ C 0 0 0 counter Gladden - Orcs Killed|3|4|
 C 0 1 0 flag Gladden - Area 01 Complete||1|
 S Gladden - Area 02 Transfer | once
 C 0 0 0 timer Gladden - Search - Area 02 - Start|||
-C 0 1 0 enter Gladden - Area 02 - Defence Area|||дойти до места «Gladden, Defence Area» (Elendur)
+C 0 1 0 enter Gladden - Area 02 - Defence Area|||дойти до места «Gladden, Defence» (Elendur)
 S Gladden - End - End | once
 C 0 0 0 timer Gladden - End - End|||
 S Gladden - End - Start | once
@@ -3038,10 +3038,10 @@ S Gladden - River - Persuers 03 Spawn
 C 0 0 0 counter Gladden - Persuers 03 Dead|0|5|
 S Gladden - River - Transfer | once
 C 0 0 0 timer Gladden - River - Start|||
-C 0 1 0 enter Gladden - River - Defence Area|||дойти до места «Gladden, River, Defence Area» (Elendur)
-C 0 2 0 enter Gladden - River - Defence Area|||дойти до места «Gladden, River, Defence Area» (Isildur)
-C 1 0 0 area Gladden - River - Defence Area|||дойти до места «Gladden, River, Defence Area» (Isildur)
-C 1 1 0 area Gladden - River - Defence Area|||дойти до места «Gladden, River, Defence Area» (Elendur)
+C 0 1 0 enter Gladden - River - Defence Area|||дойти до места «Gladden, River, Defence» (Elendur)
+C 0 2 0 enter Gladden - River - Defence Area|||дойти до места «Gladden, River, Defence» (Isildur)
+C 1 0 0 area Gladden - River - Defence Area|||дойти до места «Gladden, River, Defence» (Isildur)
+C 1 1 0 area Gladden - River - Defence Area|||дойти до места «Gladden, River, Defence» (Elendur)
 S Gladden - Search - Area 01 - Trigger | once
 C 0 0 0 text |||Elendur и Isildur: расстояние меньше 12 м
 C 0 1 0 flag Gladden - Area 01 Complete||0|
@@ -3073,31 +3073,31 @@ C 0 2 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
 S Mirkwood - Cinematics - Fail - Start - Arena | once
 C 0 0 0 text |||уничтожить: Bilbo - Mirkwood
 C 0 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
-C 1 0 0 text |||DwarvenBalin (вы) не больше 0
+C 1 0 0 text |||
 C 1 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
-C 2 0 0 text |||DwarvenBifur (вы) не больше 0
+C 2 0 0 text |||
 C 2 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
-C 3 0 0 text |||DwarvenBofur (вы) не больше 0
+C 3 0 0 text |||
 C 3 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
-C 4 0 0 text |||DwarvenBombur (вы) не больше 0
+C 4 0 0 text |||
 C 4 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
-C 5 0 0 text |||DwarvenDori (вы) не больше 0
+C 5 0 0 text |||
 C 5 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
-C 6 0 0 text |||DwarvenDwalin (вы) не больше 0
+C 6 0 0 text |||
 C 6 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
-C 7 0 0 text |||DwarvenFili (вы) не больше 0
+C 7 0 0 text |||
 C 7 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
-C 8 0 0 text |||DwarvenGloinYoung (вы) не больше 0
+C 8 0 0 text |||
 C 8 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
-C 9 0 0 text |||DwarvenKili (вы) не больше 0
+C 9 0 0 text |||
 C 9 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
-C 10 0 0 text |||DwarvenNori (вы) не больше 0
+C 10 0 0 text |||
 C 10 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
-C 11 0 0 text |||DwarvenOin (вы) не больше 0
+C 11 0 0 text |||
 C 11 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
-C 12 0 0 text |||DwarvenOri (вы) не больше 0
+C 12 0 0 text |||
 C 12 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
-C 13 0 0 text |||DwarvenThorin (вы) не больше 0
+C 13 0 0 text |||
 C 13 1 0 flag Flag - Mirkwood - Spiders - Arena Started||1|
 S Mirkwood - Cinematics - Fail - Start - Party | once
 C 0 0 0 text |||уничтожить: Bilbo - Mirkwood
@@ -3107,68 +3107,68 @@ S Mirkwood - Cinematics - Fail - Start - Rescue | once
 C 0 0 0 text |||уничтожить: Bilbo - Mirkwood
 C 0 1 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 0 2 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
-C 1 0 0 text |||DwarvenBalin (вы) не больше 0
-C 1 1 0 text |||CampaignWebbedBalin (вы) не больше 0
+C 1 0 0 text |||
+C 1 1 0 text |||
 C 1 2 0 timer Mirkwood - Spiders - Rescue - Fail Pause Balin|||
 C 1 3 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 1 4 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
-C 2 0 0 text |||DwarvenBifur (вы) не больше 0
-C 2 1 0 text |||CampaignWebbedBifur (вы) не больше 0
+C 2 0 0 text |||
+C 2 1 0 text |||
 C 2 2 0 timer Mirkwood - Spiders - Rescue - Fail Pause Bifur|||
 C 2 3 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 2 4 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
-C 3 0 0 text |||DwarvenBofur (вы) не больше 0
-C 3 1 0 text |||CampaignWebbedBofur (вы) не больше 0
+C 3 0 0 text |||
+C 3 1 0 text |||
 C 3 2 0 timer Mirkwood - Spiders - Rescue - Fail Pause Bofur|||
 C 3 3 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 3 4 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
-C 4 0 0 text |||DwarvenBombur (вы) не больше 0
-C 4 1 0 text |||CampaignWebbedBombur (вы) не больше 0
+C 4 0 0 text |||
+C 4 1 0 text |||
 C 4 2 0 timer Mirkwood - Spiders - Rescue - Fail Pause Bombur|||
 C 4 3 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 4 4 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
-C 5 0 0 text |||DwarvenDori (вы) не больше 0
-C 5 1 0 text |||CampaignWebbedDori (вы) не больше 0
+C 5 0 0 text |||
+C 5 1 0 text |||
 C 5 2 0 timer Mirkwood - Spiders - Rescue - Fail Pause Dori|||
 C 5 3 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 5 4 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
-C 6 0 0 text |||DwarvenDwalin (вы) не больше 0
-C 6 1 0 text |||CampaignWebbedDwalin (вы) не больше 0
+C 6 0 0 text |||
+C 6 1 0 text |||
 C 6 2 0 timer Mirkwood - Spiders - Rescue - Fail Pause Dwalin|||
 C 6 3 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 6 4 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
-C 7 0 0 text |||DwarvenFili (вы) не больше 0
-C 7 1 0 text |||CampaignWebbedFili (вы) не больше 0
+C 7 0 0 text |||
+C 7 1 0 text |||
 C 7 2 0 timer Mirkwood - Spiders - Rescue - Fail Pause Fili|||
 C 7 3 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 7 4 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
-C 8 0 0 text |||DwarvenGloinYoung (вы) не больше 0
-C 8 1 0 text |||CampaignWebbedGloin (вы) не больше 0
+C 8 0 0 text |||
+C 8 1 0 text |||
 C 8 2 0 timer Mirkwood - Spiders - Rescue - Fail Pause Gloin|||
 C 8 3 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 8 4 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
-C 9 0 0 text |||DwarvenKili (вы) не больше 0
-C 9 1 0 text |||CampaignWebbedKili (вы) не больше 0
+C 9 0 0 text |||
+C 9 1 0 text |||
 C 9 2 0 timer Mirkwood - Spiders - Rescue - Fail Pause Kili|||
 C 9 3 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 9 4 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
-C 10 0 0 text |||DwarvenNori (вы) не больше 0
-C 10 1 0 text |||CampaignWebbedNori (вы) не больше 0
+C 10 0 0 text |||
+C 10 1 0 text |||
 C 10 2 0 timer Mirkwood - Spiders - Rescue - Fail Pause Nori|||
 C 10 3 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 10 4 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
-C 11 0 0 text |||DwarvenOin (вы) не больше 0
-C 11 1 0 text |||CampaignWebbedOin (вы) не больше 0
+C 11 0 0 text |||
+C 11 1 0 text |||
 C 11 2 0 timer Mirkwood - Spiders - Rescue - Fail Pause Oin|||
 C 11 3 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 11 4 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
-C 12 0 0 text |||DwarvenOri (вы) не больше 0
-C 12 1 0 text |||CampaignWebbedOri (вы) не больше 0
+C 12 0 0 text |||
+C 12 1 0 text |||
 C 12 2 0 timer Mirkwood - Spiders - Rescue - Fail Pause Ori|||
 C 12 3 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 12 4 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
-C 13 0 0 text |||DwarvenThorin (вы) не больше 0
-C 13 1 0 text |||CampaignWebbedThorin (вы) не больше 0
+C 13 0 0 text |||
+C 13 1 0 text |||
 C 13 2 0 timer Mirkwood - Spiders - Rescue - Fail Pause Thorin|||
 C 13 3 0 flag Flag - Mirkwood - Spiders - Started||1|
 C 13 4 0 flag Flag - Mirkwood - Spiders - Arena Started||0|
@@ -3342,7 +3342,7 @@ C 0 3 0 text |||
 C 1 0 0 timer Osgiliath - Faramir - Transfer|||
 S Osgiliath - Plunderer - Complete | once
 C 0 0 0 counter Osgiliath - Buildings captured|3|11|
-C 1 0 0 text |||Osgiliath Buildings (вы) не меньше 11
+C 1 0 0 text |||
 S Osgiliath - Plunderer - Failed | once
 C 0 0 0 timer Osgiliath - Reclaim Timer|||
 C 0 1 0 flag Osgiliath - Objective 01 Complete||0|
@@ -4105,7 +4105,7 @@ C 0 0 0 timer Cinematic - Gate - End|||
 S Cinematic - Gate - Spawn Chasers | once
 C 0 0 0 timer Cinematic - Gate - Spawn Chasers|||
 S Cinematic - Gate - Start | once
-C 0 0 0 enter Area - Cinematics Gates Trigger|||дойти до места «Cinematics Gates Trigger» (Theodred)
+C 0 0 0 enter Area - Cinematics Gates Trigger|||дойти до места «Cinematics Gates» (Theodred)
 S Cinematic - Gate - Timers | once
 C 0 0 0 timer Cinematic - Gate - Timers|||
 S Cinematic - Mog - End | once
@@ -4335,42 +4335,42 @@ C 0 3 0 flag Flag - Annuminas - Decals - Trollshaws Complete||1|
 S Annuminas - Decals - Timer Pause Barrows
 C 0 0 0 flag Flag - Annuminas - Decals - Spawn Barrows||1|
 C 0 1 0 flag Flag - Annuminas - Decals - Barrows Complete||0|
-C 0 2 1 area Area - Annuminas - Decal - Barrows|||дойти до места «Annuminas, Decal, Barrows» (войска)
+C 0 2 1 area Area - Annuminas - Decal - Barrows|||дойти до места «Annuminas, Barrows» (войска)
 S Annuminas - Decals - Timer Pause Ettenmoors
 C 0 0 0 flag Flag - Annuminas - Decals - Spawn Ettenmoors||1|
-C 0 1 1 area Area - Annuminas - Decal - Ettenmoors|||дойти до места «Annuminas, Decal, Ettenmoors» (войска)
+C 0 1 1 area Area - Annuminas - Decal - Ettenmoors|||дойти до места «Annuminas, Ettenmoors» (войска)
 S Annuminas - Decals - Timer Pause Fornost
 C 0 0 0 flag Flag - Annuminas - Decals - Spawn Fornost||1|
 C 0 1 0 flag Flag - Annuminas - Decals - Fornost Complete||0|
-C 0 2 1 area Area - Annuminas - Decal - Fornost|||дойти до места «Annuminas, Decal, Fornost» (войска)
+C 0 2 1 area Area - Annuminas - Decal - Fornost|||дойти до места «Annuminas, Fornost» (войска)
 S Annuminas - Decals - Timer Pause Shire
 C 0 0 0 flag Flag - Annuminas - Decals - Spawn Shire||1|
 C 0 1 0 flag Flag - Annuminas - Decals - Shire Complete||0|
-C 0 2 1 area Area - Annuminas - Decal - Shire|||дойти до места «Annuminas, Decal, Shire» (войска)
+C 0 2 1 area Area - Annuminas - Decal - Shire|||дойти до места «Annuminas, Shire» (войска)
 S Annuminas - Decals - Timer Pause Trollshaws
 C 0 0 0 flag Flag - Annuminas - Decals - Spawn Trollshaws||1|
 C 0 1 0 flag Flag - Annuminas - Decals - Trollshaws Complete||0|
-C 0 2 1 area Area - Annuminas - Decal - Trollshaws|||дойти до места «Annuminas, Decal, Trollshaws» (войска)
+C 0 2 1 area Area - Annuminas - Decal - Trollshaws|||дойти до места «Annuminas, Trollshaws» (войска)
 S Annuminas - Decals - Timer Start Barrows | once
 C 0 0 0 flag Flag - Annuminas - Decals - Spawn Barrows||1|
 C 0 1 0 flag Flag - Annuminas - Decals - Barrows Complete||0|
-C 0 2 0 area Area - Annuminas - Decal - Barrows|||дойти до места «Annuminas, Decal, Barrows» (войска)
+C 0 2 0 area Area - Annuminas - Decal - Barrows|||дойти до места «Annuminas, Barrows» (войска)
 S Annuminas - Decals - Timer Start Ettenmoors | once
 C 0 0 0 flag Flag - Annuminas - Decals - Spawn Ettenmoors||1|
-C 0 1 0 area Area - Annuminas - Decal - Ettenmoors|||дойти до места «Annuminas, Decal, Ettenmoors» (войска)
+C 0 1 0 area Area - Annuminas - Decal - Ettenmoors|||дойти до места «Annuminas, Ettenmoors» (войска)
 C 0 2 0 flag Flag - Annuminas - Decals - Audio Pause||0|
 S Annuminas - Decals - Timer Start Fornost | once
 C 0 0 0 flag Flag - Annuminas - Decals - Spawn Fornost||1|
 C 0 1 0 flag Flag - Annuminas - Decals - Fornost Complete||0|
-C 0 2 0 area Area - Annuminas - Decal - Fornost|||дойти до места «Annuminas, Decal, Fornost» (войска)
+C 0 2 0 area Area - Annuminas - Decal - Fornost|||дойти до места «Annuminas, Fornost» (войска)
 S Annuminas - Decals - Timer Start Shire | once
 C 0 0 0 flag Flag - Annuminas - Decals - Spawn Shire||1|
 C 0 1 0 flag Flag - Annuminas - Decals - Shire Complete||0|
-C 0 2 0 area Area - Annuminas - Decal - Shire|||дойти до места «Annuminas, Decal, Shire» (войска)
+C 0 2 0 area Area - Annuminas - Decal - Shire|||дойти до места «Annuminas, Shire» (войска)
 S Annuminas - Decals - Timer Start Trollshaws | once
 C 0 0 0 flag Flag - Annuminas - Decals - Spawn Trollshaws||1|
 C 0 1 0 flag Flag - Annuminas - Decals - Trollshaws Complete||0|
-C 0 2 0 area Area - Annuminas - Decal - Trollshaws|||дойти до места «Annuminas, Decal, Trollshaws» (войска)
+C 0 2 0 area Area - Annuminas - Decal - Trollshaws|||дойти до места «Annuminas, Trollshaws» (войска)
 S Annuminas - Decals - Trigger Barrows | once
 C 0 0 0 timer Annuminas - Decal - Start Barrows|||
 S Annuminas - Decals - Trigger Ettenmoors | once
@@ -4415,11 +4415,11 @@ C 0 2 0 flag Flag - Annuminas - Decals - Fornost Complete||1|
 S Audio - Halbarad - I have received reports of a Ruffian presence in the Marish, threatening the borders of the Shire. Help my men safeguard the small-folk, if you can. | once
 C 0 0 0 timer Audio - Halbarad - I have received reports of a Ruffian presence in the |||
 C 0 1 0 flag Flag - Annuminas - Decals - Audio Pause||0|
-C 0 2 0 area Area - Annuminas - Decal - Shire|||дойти до места «Annuminas, Decal, Shire» (войска)
+C 0 2 0 area Area - Annuminas - Decal - Shire|||дойти до места «Annuminas, Shire» (войска)
 S Audio - Halbarad - Orcs have crawled out from the Ettenmoors. They have attacked our outpost at Fornost. We must reinforce it, ere the Enemy turns it into a foothold for their assault upon Eriador! | once
 C 0 0 0 timer Audio - Halbarad - Orcs have crawled out from the Ettenmoors. They ha|||
 C 0 1 0 flag Flag - Annuminas - Decals - Audio Pause||0|
-C 0 2 0 area Area - Annuminas - Decal - Fornost|||дойти до места «Annuminas, Decal, Fornost» (войска)
+C 0 2 0 area Area - Annuminas - Decal - Fornost|||дойти до места «Annuminas, Fornost» (войска)
 S Audio - Halbarad - Such an evil fate to befall these warriors! I am glad to know that this horrid troll has been put down. | once
 C 0 0 0 area Area - Annuminas - Tower - Outer|||дойти до места «Annuminas, Tower, Outer» (войска)
 C 0 1 0 flag Flag - Annuminas - Decals - Audio Pause||0|
@@ -4431,7 +4431,7 @@ C 0 2 0 flag Flag - Annuminas - Decals - Barrows Complete||1|
 S Audio - Halbarad - The Trollshaws are once again infested with Trolls, led by a particularly vile specimen known as Gorg. Brave Elegost has gone to investigate the disappearance of a hunting party that was supposed to thin the herd...  | once
 C 0 0 0 timer Audio - Halbarad - The Trollshaws are once again infested with Trolls, le|||
 C 0 1 0 flag Flag - Annuminas - Decals - Audio Pause||0|
-C 0 2 0 area Area - Annuminas - Decal - Trollshaws|||дойти до места «Annuminas, Decal, Trollshaws» (войска)
+C 0 2 0 area Area - Annuminas - Decal - Trollshaws|||дойти до места «Annuminas, Trollshaws» (войска)
 S Audio - Halbarad - There is much to explore still in the remnants...... | once
 C 0 0 0 timer Audio - Halbarad - There is much to explore still in the remnants of Annu|||
 C 0 1 0 flag Flag - Annuminas - Decals - Audio Pause||0|
@@ -4442,7 +4442,7 @@ C 0 2 0 flag Flag - Annuminas - Decals - Shire Complete||1|
 S Audio - Halbarad - We have heard whispers of a foul wight-lord taking up residence in an ancient barrow. I have sent rangers to investigate, but have received no word from them... | once
 C 0 0 0 timer Audio - Halbarad - We have heard whispers of a foul wight-lord taking u|||
 C 0 1 0 flag Flag - Annuminas - Decals - Audio Pause||0|
-C 0 2 0 area Area - Annuminas - Decal - Barrows|||дойти до места «Annuminas, Decal, Barrows» (войска)
+C 0 2 0 area Area - Annuminas - Decal - Barrows|||дойти до места «Annuminas, Barrows» (войска)
 S Barrows - Amdir - Athelas Collected | once
 C 0 0 0 text |||
 S Barrows - Amdir - Dead Complete | once
@@ -5550,7 +5550,7 @@ G AREA - TROLLSHAWS - IMPASSIBLE - TROLL CAVE = Trollshaws - Troll Cave - Cave B
 O SCRIPT:Objective01_GreyHavens = Objective 01 - Complete
 O SCRIPT:Objective01_GreyHavens = Objective 01 - Complete
 S Cinematic - Outro - Start | once
-C 0 0 0 area Area - End Trigger|||дойти до места «End Trigger» (войска)
+C 0 0 0 area Area - End Trigger|||дойти до места «End» (войска)
 S Objective 01 - Complete | once
 C 0 0 0 flag Objective 01||1|
 W flag OBJECTIVE 01 = Cinematic - Outro - Start
@@ -5574,7 +5574,7 @@ S Bonus Objetive 01 - Complete | once
 C 0 0 0 timer Bonus Objective 01 - Complete|||
 S Bonus Objetive 03 - Complete | once
 C 0 0 0 flag Flag - Keep Complete||1|
-C 0 1 0 text |||Object Lists - HD Elves (вы) не меньше 4
+C 0 1 0 text |||
 S Bonus Objetive 04 - Complete | once
 C 0 0 0 flag Objective 10||1|
 S Cinematic - Gandalf - End | once
@@ -5633,12 +5633,12 @@ S G Dunlending Attack | once
 C 0 0 0 text |||
 C 0 1 0 flag Flag - Final Complete||0|
 S Helms Deep - Armoury - Upgrade Peasants | once
-C 0 0 0 text |||в зоне Area - Reveal Whole Map: Enemy - Forces List (вы) не меньше 3
-C 1 0 0 text |||в зоне Area - Reveal Whole Map: Enemy - Forces List (вы) не меньше 3
-C 2 0 0 text |||в зоне Area - Reveal Whole Map: Enemy - Forces List (вы) не меньше 3
-C 3 0 0 text |||в зоне Area - Reveal Whole Map: Enemy - Forces List (вы) не меньше 3
-C 4 0 0 text |||в зоне Area - Reveal Whole Map: Enemy - Forces List (вы) не меньше 3
-C 5 0 0 text |||в зоне Area - Reveal Whole Map: Enemy - Forces List (вы) не меньше 3
+C 0 0 0 text |||
+C 1 0 0 text |||
+C 2 0 0 text |||
+C 3 0 0 text |||
+C 4 0 0 text |||
+C 5 0 0 text |||
 S Helms Deep - Civilian - Complete | once
 C 0 0 0 counter Counter - Civilians Transferred|3|3|
 S Helms Deep - Civilian Transfer 01 | once
@@ -5652,14 +5652,14 @@ C 0 0 0 text |||Aragorn и Civilians - Transfer 03: расстояние не б
 C 0 1 0 timer Cinematic - Intro - End|||
 S Helms Deep - Dike Close Gate Start | once
 C 0 0 0 flag Flag - Dike Started||1|
-C 0 1 0 text |||в зоне Area - Deeping Wall Ruins: Object Lists - HD Heroes (вы) меньше 1
-C 0 2 0 text |||в зоне Area - Deeping Wall Ruins: Object Lists - HD Combined Forces (вы) меньше 1
-C 0 3 0 text |||в зоне Area - Deeping Wall Approach: Object Lists - HD Heroes (вы) меньше 1
-C 0 4 0 text |||в зоне Area - Deeping Wall Approach: Object Lists - HD Combined Forces (вы) меньше 1
-C 0 5 0 text |||в зоне Area - Deeping Wall Interior: Object Lists - HD Heroes (вы) меньше 1
-C 0 6 0 text |||в зоне Area - Deeping Wall Interior: Object Lists - HD Combined Forces (вы) меньше 1
-C 0 7 0 text |||в зоне Area - Deeping Wall Stairs: Object Lists - HD Heroes (вы) меньше 1
-C 0 8 0 text |||в зоне Area - Deeping Wall Stairs: Object Lists - HD Combined Forces (вы) меньше 1
+C 0 1 0 text |||
+C 0 2 0 text |||
+C 0 3 0 text |||
+C 0 4 0 text |||
+C 0 5 0 text |||
+C 0 6 0 text |||
+C 0 7 0 text |||
+C 0 8 0 text |||
 S Helms Deep - Dike Start | once
 C 0 0 0 timer Helms Deep - Dike Start|||
 S Helms Deep - Dike Timer | once
@@ -5712,9 +5712,9 @@ C 0 1 0 text |||
 C 0 2 0 timer Helms Deep - Keep - Gate Close|||
 S Helms Deep - Keep - Gate Start | once
 C 0 0 0 flag Flag - Keep Started||1|
-C 0 1 0 text |||в зоне Area - Hornburg Inner: Object Lists - HD Heroes (вы) меньше 1
-C 0 2 0 text |||в зоне Area - Hornburg Outer: Object Lists - HD Heroes (вы) меньше 1
-C 0 3 0 text |||в зоне Area - Causeway: Object Lists - HD Heroes (вы) меньше 1
+C 0 1 0 text |||
+C 0 2 0 text |||
+C 0 3 0 text |||
 C 0 4 0 area Area - Hornburg Keep|||дойти до места «Hornburg Keep» (Aragorn)
 C 0 5 0 area Area - Hornburg Keep|||дойти до места «Hornburg Keep» (Gamling)
 C 0 6 0 area Area - Hornburg Keep|||дойти до места «Hornburg Keep» (Gimli)
@@ -6043,10 +6043,10 @@ C 0 0 0 text |||ранить: Dam
 S Dam - Impassible Area | once
 C 0 0 0 timer Dam - Impassible|||
 S LumberMills - Destroyed | once
-C 0 0 0 text |||уничтожить: LumberMill 01
-C 0 1 0 text |||уничтожить: LumberMill 02
-C 0 2 0 text |||уничтожить: LumberMill 03
-C 0 3 0 text |||уничтожить: LumberMill 04
+C 0 0 0 text |||уничтожить: Lumber Mill 01
+C 0 1 0 text |||уничтожить: Lumber Mill 02
+C 0 2 0 text |||уничтожить: Lumber Mill 03
+C 0 3 0 text |||уничтожить: Lumber Mill 04
 S Objetive 01 - Complete | once
 C 0 0 0 flag Objective 01||1|
 S Objetive 02 - Complete | once
@@ -6485,24 +6485,24 @@ C 0 0 0 text |||разбить отряд: BT Gob 9
 S Balins - Hero Check Enable | once
 C 0 0 0 timer Balins - Hero Check Enable|||
 S Balins - Hero Check Final
-C 0 0 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Aragorn)
-C 0 1 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Boromir)
-C 0 2 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Frodo)
-C 0 3 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Gandalf)
-C 0 4 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Gimli)
-C 0 5 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Legolas)
-C 0 6 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Merry)
-C 0 7 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Pippin)
-C 0 8 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Sam)
-C 1 0 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Aragorn)
-C 1 1 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Boromir)
-C 1 2 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Frodo)
-C 1 3 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Gimli)
-C 1 4 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Gandalf)
-C 1 5 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Legolas)
-C 1 6 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Merry)
-C 1 7 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Pippin)
-C 1 8 0 area Balins_Tomb_Trigger|||дойти до места «Balins_Tomb_Trigger» (Sam)
+C 0 0 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Aragorn)
+C 0 1 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Boromir)
+C 0 2 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Frodo)
+C 0 3 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Gandalf)
+C 0 4 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Gimli)
+C 0 5 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Legolas)
+C 0 6 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Merry)
+C 0 7 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Pippin)
+C 0 8 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Sam)
+C 1 0 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Aragorn)
+C 1 1 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Boromir)
+C 1 2 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Frodo)
+C 1 3 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Gimli)
+C 1 4 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Gandalf)
+C 1 5 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Legolas)
+C 1 6 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Merry)
+C 1 7 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Pippin)
+C 1 8 0 area Balins_Tomb_Trigger|||дойти до места «Balins Tomb» (Sam)
 S Balins - Hero Check Start
 C 0 0 0 enter Balins - Gate|||дойти до места «Balins, Gate» (Gimli)
 S Balins - Troll Dead | once
@@ -6729,7 +6729,7 @@ S Cinematic - Camp - End | once
 C 0 0 0 timer Cinematic - Camp - End|||
 S Cinematic - Camp - Start | once
 C 0 0 0 counter Towers Dead|3|2|
-C 1 0 0 area Orc_Camp_02_Area|||дойти до места «Orc_Camp_02_Area» (войска)
+C 1 0 0 area Orc_Camp_02_Area|||дойти до места «Orc Camp 02» (войска)
 S Cinematic - Camp - Timers | once
 C 0 0 0 timer Cinematic - Camp - Timers|||
 S Cinematic - Reinforcements - Start | once
@@ -6766,7 +6766,7 @@ C 0 0 0 skip |||
 S Scout Camp - Complete | once
 C 0 0 0 counter Camps Complete|2|2|
 S Scout Camp - Destroyed | once
-C 0 0 0 text |||уничтожить: Camp_02_Citadel
+C 0 0 0 text |||уничтожить: Camp 02 Citadel
 S Speech - Galadriel - But the power of the ring | once
 C 0 0 0 timer Speech - Galadriel - But the power of the ring|||
 S Speech - Galadriel - Victory was near | once
@@ -6795,7 +6795,7 @@ S Wave 02 - Trigger | once
 C 0 0 0 counter Wave 01 Dead|2|3|
 C 1 0 0 timer Wave 02 - Trigger|||
 S Wave 03 - Attack | once
-C 0 0 0 area Wave 02 Trigger Right|||дойти до места «Trigger Right» (войска)
+C 0 0 0 area Wave 02 Trigger Right|||дойти до места «Right» (войска)
 S Wave 03 - Trigger | once
 C 0 0 0 counter Wave 02 Dead|2|12|
 C 1 0 0 timer Wave 03 - Trigger|||
@@ -7028,7 +7028,7 @@ C 0 1 0 flag Flag - Boromir Alive||0|
 S Cinematic - Ioreth - End | once
 C 0 0 0 timer Cinematic - Ioreth - End|||
 S Cinematic - Ioreth - Start | once
-C 0 0 0 area Area - HousesofHealing - Ioreth|||дойти до места «HousesofHealing, Ioreth» (Pippin)
+C 0 0 0 area Area - HousesofHealing - Ioreth|||дойти до места «Housesof Healing, Ioreth» (Pippin)
 S Cinematic - Ioreth - Timers | once
 C 0 0 0 timer Cinematic - Ioreth - Timers|||
 S Cinematic - Librarian - End | once
@@ -7081,21 +7081,21 @@ C 0 0 0 timer Timer - Light the Beacon - Complete - Notification|||
 S Minas Tirith - Barracks - 5 Waves Complete | once
 C 0 0 0 counter Counter - Arena Wave Completed|3|5|
 S Minas Tirith - Barracks - MasterAtArms01a | once
-C 0 0 0 area Area - Barracks - Master-at-Arms|||дойти до места «Barracks, Master-at-Arms» (Pippin)
+C 0 0 0 area Area - Barracks - Master-at-Arms|||дойти до места «Barracks, Master--Arms» (Pippin)
 C 0 1 0 flag Minas Tirith - Speech - Stop||0|
 C 0 2 0 flag Objective 01||1|
 S Minas Tirith - Barracks - MasterAtArms01b | once
-C 0 0 0 area Area - Barracks - Master-at-Arms|||дойти до места «Barracks, Master-at-Arms» (Pippin)
+C 0 0 0 area Area - Barracks - Master-at-Arms|||дойти до места «Barracks, Master--Arms» (Pippin)
 C 0 1 0 flag Objective 01||1|
 C 0 2 0 timer Minas Tirith - Barracks - MasterAtArms01b|||
 C 0 3 0 flag Minas Tirith - Speech - Stop||0|
 S Minas Tirith - Barracks - Pippin01a | once
-C 0 0 0 area Area - Barracks - Master-at-Arms|||дойти до места «Barracks, Master-at-Arms» (Pippin)
+C 0 0 0 area Area - Barracks - Master-at-Arms|||дойти до места «Barracks, Master--Arms» (Pippin)
 C 0 1 0 flag Objective 01||1|
 C 0 2 0 timer Minas Tirith - Barracks - Pippin01a|||
 C 0 3 0 flag Minas Tirith - Speech - Stop||0|
 S Minas Tirith - Barracks - Pippin01b | once
-C 0 0 0 area Area - Barracks - Master-at-Arms|||дойти до места «Barracks, Master-at-Arms» (Pippin)
+C 0 0 0 area Area - Barracks - Master-at-Arms|||дойти до места «Barracks, Master--Arms» (Pippin)
 C 0 1 0 flag Objective 01||1|
 C 0 2 0 timer Minas Tirith - Barracks - Pippin01b|||
 C 0 3 0 flag Minas Tirith - Speech - Stop||0|
@@ -7209,15 +7209,15 @@ C 0 0 0 enter Area - Tomb - Hyarmendacil|||дойти до места «Tomb, Hy
 S Monument - HoK 04 | once
 C 0 0 0 enter Area - Tomb - Unnamed|||дойти до места «Tomb, Unnamed» (Pippin)
 S Monument - HoS 01 | once
-C 0 0 0 enter Area - HoS Monument 01|||дойти до места «HoS Monument 01» (Pippin)
+C 0 0 0 enter Area - HoS Monument 01|||дойти до места «Ho S Monument 01» (Pippin)
 S Monument - HoS 02 | once
-C 0 0 0 enter Area - HoS Monument 02|||дойти до места «HoS Monument 02» (Pippin)
+C 0 0 0 enter Area - HoS Monument 02|||дойти до места «Ho S Monument 02» (Pippin)
 S Objective - Find Gandalf | once
 C 0 0 0 enter Area - Beacon Path - Find Gandalf Prompt|||дойти до места «Beacon Path, Find Gandalf Prompt» (Pippin)
 S Objective - Find and Return Spyglass - Complete | once
 C 0 0 0 timer Timer - Objective - Find and Return Spyglass - Complete|||
 S Objective - Light the Beacon - Capture the Flag | once
-C 0 0 0 text |||Beacon Flag у игрока вы
+C 0 0 0 text |||
 S Objective - Receive Faramirs Gift from the Royal Armouries - Complete | once
 C 0 0 0 timer Timer - Receive Faramirs Gift from the Royal Armouries - Complete|||
 S Objective Complete Notification - Linen | once
@@ -7225,7 +7225,7 @@ C 0 0 0 timer Timer - Houses of Healing - Objective Complete Notification|||
 S Objectives - Explore Every Location on the Seventh Level - Complete | once
 C 0 0 0 counter Counter - Visit Every Location on the Seventh Level|3|8|
 S Objectives - Minas Tirith - Houses of Healing - Return | once
-C 0 0 0 area Area - HousesofHealing - Ioreth|||дойти до места «HousesofHealing, Ioreth» (Pippin)
+C 0 0 0 area Area - HousesofHealing - Ioreth|||дойти до места «Housesof Healing, Ioreth» (Pippin)
 C 0 1 0 flag Minas Tirith - Speech - Stop||0|
 C 0 2 0 flag Objective 01||1|
 C 0 3 0 flag Flag - Clean Linen Obtained||1|
@@ -7315,7 +7315,7 @@ S Tavern - Cat - Complete | once
 C 0 0 0 timer Tavern - Cat - Complete|||
 S Tavern - Cat - Returned | once
 C 0 0 0 area Area - Tavern - Barkeep|||дойти до места «Tavern, Barkeep» (Pippin)
-C 0 1 0 text |||CatBarman в зоне Area - Tavern - Barkeep
+C 0 1 0 text |||Cat Barman в зоне Area - Tavern - Barkeep
 C 0 2 0 flag Minas Tirith - Speech - Stop||0|
 C 0 3 0 flag Objective 01||1|
 S Training Arena - Cinematic - Enter - End | once
@@ -7348,7 +7348,7 @@ C 0 0 0 flag Flag - Arena Attack||1|
 C 0 1 0 counter Counter - Arena Fighters Ready|2|0|
 S Training Arena - Spotlight Off
 C 0 0 0 flag Flag - Training Arena Started||0|
-C 0 1 0 area Area - Barracks - Arena Trigger|||дойти до места «Barracks, Arena Trigger» (войска)
+C 0 1 0 area Area - Barracks - Arena Trigger|||дойти до места «Barracks, Arena» (войска)
 S Training Arena - Spotlight On | once
 C 0 0 0 timer Minas Tirith - Barracks - Training Spotlight|||
 C 0 1 0 flag Flag - Master-at-Arms Triggered||1|
@@ -8051,7 +8051,7 @@ C 0 0 0 flag Flag - Cart - Complete||1|
 S Talk to Everyone - Complete | once
 C 0 0 0 flag Party - Dialogue - Start||1|
 C 0 1 0 flag Flag - Bagend - Started||1|
-C 0 2 0 text |||AotRDialogueDots (<All Players>) не больше 4
+C 0 2 0 text |||
 C 0 3 0 text |||
 C 0 4 0 counter Talk to Everyone|3|61|
 S Talk to Everyone - Complete Run | once
@@ -8265,13 +8265,13 @@ C 0 0 0 timer Dol Guldur - Path Overrun Right|||
 C 0 1 0 flag Flag - Dol Guldur - Path Control ON||1|
 S Dol Guldur - Paths Overrun Start Left | once
 C 0 0 0 flag Flag - Dol Guldur - Path Control ON||1|
-C 0 1 0 text |||в зоне Area - Dol Guldur - Path Left: Enemy - Forces List (вы) не больше 1
+C 0 1 0 text |||
 S Dol Guldur - Paths Overrun Start Middle | once
 C 0 0 0 flag Flag - Dol Guldur - Path Control ON||1|
-C 0 1 0 text |||в зоне Area - Dol Guldur - Path Middle: Enemy - Forces List (вы) не больше 1
+C 0 1 0 text |||
 S Dol Guldur - Paths Overrun Start Right | once
 C 0 0 0 flag Flag - Dol Guldur - Path Control ON||1|
-C 0 1 0 text |||в зоне Area - Dol Guldur - Path Right: Enemy - Forces List (вы) не больше 1
+C 0 1 0 text |||
 S Dol Guldur - Paths Overrun Timer Pause Left
 C 0 0 0 area Area - Dol Guldur - Path Left|||дойти до места «Dol Guldur, Path Left» (войска)
 C 1 0 0 flag Flag - Dol Guldur - Path Control ON||0|
@@ -8282,13 +8282,13 @@ S Dol Guldur - Paths Overrun Timer Pause Right
 C 0 0 0 area Area - Dol Guldur - Path Right|||дойти до места «Dol Guldur, Path Right» (войска)
 C 1 0 0 flag Flag - Dol Guldur - Path Control ON||0|
 S Dol Guldur - Paths Overrun Timer Restart Left
-C 0 0 0 text |||в зоне Area - Dol Guldur - Path Left: Enemy - Forces List (вы) меньше 1
+C 0 0 0 text |||
 C 0 1 0 flag Flag - Dol Guldur - Path Control ON||1|
 S Dol Guldur - Paths Overrun Timer Restart Middle
-C 0 0 0 text |||в зоне Area - Dol Guldur - Path Middle: Enemy - Forces List (вы) меньше 1
+C 0 0 0 text |||
 C 0 1 0 flag Flag - Dol Guldur - Path Control ON||1|
 S Dol Guldur - Paths Overrun Timer Restart Right
-C 0 0 0 text |||в зоне Area - Dol Guldur - Path Right: Enemy - Forces List (вы) меньше 1
+C 0 0 0 text |||
 C 0 1 0 flag Flag - Dol Guldur - Path Control ON||1|
 S Dol Guldur - Paths Overrun Trigger
 C 0 0 0 timer Dol Guldur - Paths Overrun Trigger|||
@@ -8400,8 +8400,8 @@ S Ost-in-Edhil - Kill Cavalry - Complete | once
 C 0 0 0 counter Ost-in-Edhil - Kill Cavalry - Counter|2|4|
 C 0 1 0 flag Flags - Ost-in-Edhil - Celebrimbor Started||0|
 S Ost-in-Edhil - Kill Celebrimbor - Boss Trigger | once
-C 0 0 0 area Area - Celebrimbor Boss Trigger|||дойти до места «Celebrimbor Trigger» (Ost-in-Edhil)
-C 1 0 0 area Area - Celebrimbor Boss Trigger|||дойти до места «Celebrimbor Trigger» (Annatar - Ost-in-Edhil)
+C 0 0 0 area Area - Celebrimbor Boss Trigger|||дойти до места «Celebrimbor» (Ost-in-Edhil)
+C 1 0 0 area Area - Celebrimbor Boss Trigger|||дойти до места «Celebrimbor» (Annatar - Ost-in-Edhil)
 S Ost-in-Edhil - Kill Celebrimbor - Complete | once
 C 0 0 0 text |||уничтожить: Celebrimbor
 S Ost-in-Edhil - Kill Elves - Complete | once
@@ -8600,11 +8600,11 @@ C 0 1 0 text |||
 S Hidden Elves - Complete | once
 C 0 0 0 counter C_Hidden Elves Found|3|3|
 S Hidden Elves - Found 01 | once
-C 0 0 0 area Hidden Elves 01 Area|||дойти до места «Hidden Elves 01 Area» (войска)
+C 0 0 0 area Hidden Elves 01 Area|||дойти до места «Hidden Elves 01» (войска)
 S Hidden Elves - Found 02 | once
-C 0 0 0 area Hidden Elves 02 Area|||дойти до места «Hidden Elves 02 Area» (войска)
+C 0 0 0 area Hidden Elves 02 Area|||дойти до места «Hidden Elves 02» (войска)
 S Hidden Elves - Found 03 | once
-C 0 0 0 area Hidden Elves 03 Area|||дойти до места «Hidden Elves 03 Area» (войска)
+C 0 0 0 area Hidden Elves 03 Area|||дойти до места «Hidden Elves 03» (войска)
 S Lothlorien - Complete | once
 C 0 0 0 counter C_Caves Dead|3|5|
 C 0 1 0 text |||
@@ -9248,7 +9248,7 @@ C 1 0 0 timer Debug - Audio - Axe|||
 S Balin - Hall - Complete | once
 C 0 0 0 counter Counter - Balin - Final Killed|3|10|
 S Balin - Hall - Trigger | once
-C 0 0 0 area Impassible - Balin 07|||дойти до места «Impassible, Balin 07» (Balin - Dwarves)
+C 0 0 0 area Impassible - Balin 07|||дойти до места «Balin 07» (Balin - Dwarves)
 S Balin - Library - Complete | once
 C 0 0 0 counter Counter - Balin - Dead Library|3|3|
 S Balin - Library - Oin Transfer | once
@@ -9356,7 +9356,7 @@ C 0 2 0 counter Ambush 02 - Random Hero|2|2|
 S Way 01 - Muzgash - Attack | once
 C 0 0 0 timer Way 01 - Muzgash - Attack|||
 S Way 01 - Muzgash - Trigger | once
-C 0 0 0 area Way 01 - Ambush Area|||дойти до места «Way 01, Area» (войска)
+C 0 0 0 area Way 01 - Ambush Area|||дойти до места «Way 01» (войска)
 S Way 02 - Watcher - Dead | once
 C 0 0 0 text |||
 C 0 1 0 timer Way 02 - Watcher - Dead|||
@@ -9498,7 +9498,7 @@ C 0 1 0 text |||уничтожить цель
 S East - Nazgul Start | once
 C 0 0 0 text |||уничтожить: Fellbeast
 S East - Transfer | once
-C 0 0 0 area Area - Impassible Intro 13|||дойти до места «Impassible Intro 13» (войска)
+C 0 0 0 area Area - Impassible Intro 13|||дойти до места «Intro 13» (войска)
 C 0 1 0 flag Flag - Army Move 02 Cinematic Over||1|
 S Objetive 01 - Complete | once
 C 0 0 0 flag Objective 01||1|
@@ -9640,7 +9640,7 @@ C 0 1 0 flag Flag - Baldor's Girdle Found||1|
 C 0 2 0 flag Flag - Baldor's Brooch Found||1|
 C 0 3 0 area Area - Baldor's Corpse|||дойти до места «Baldor's Corpse» (войска)
 S Cinematic - Ghost City - Start | once
-C 0 0 0 area Area - KOD - Ghost City Trigger|||дойти до места «KOD, Ghost City Trigger» (войска)
+C 0 0 0 area Area - KOD - Ghost City Trigger|||дойти до места «KOD, Ghost City» (войска)
 S Cinematic - Outro - Impassible Areas | once
 C 0 0 0 timer Cinematic - Outro - Ghosts disappear|||
 S Cinematic - Outro - Start | once
@@ -9953,7 +9953,7 @@ O SCRIPT:Objective09_RotK = Objetive 09 - Complete
 O SCRIPT:BonusObjective02_RotK = Bonus Objetive 02 - Complete
 O SCRIPT:BonusObjective03_RotK = Bonus Objetive 03 - Complete
 S Beach - Dock Taken | once
-C 0 0 0 text |||Beach - Flag у игрока вы
+C 0 0 0 text |||
 S Beach - Start | once
 C 0 0 0 flag Flag - Beach Started||1|
 S Bonus Objetive 02 - Complete | once
@@ -10035,7 +10035,7 @@ C 7 0 0 text |||уничтожить: Elrohir
 C 7 1 0 flag Flag - Pelargir - Haven Started||1|
 C 7 2 0 flag Flag - Pelargir - Haven Complete||0|
 S Fail - Start - Ships | once
-C 0 0 0 text |||уничтожить: Pelargir - Haven - Ship Player
+C 0 0 0 text |||уничтожить: Pelargir - Haven - Ship
 C 0 1 0 flag Flag - Ships - Started||1|
 C 0 2 0 flag Flag - Ships - Complete||0|
 S Fail - Start - Stealth | once
@@ -10055,7 +10055,7 @@ C 0 0 0 text |||уничтожить цель
 S Intro - Fight Complete | once
 C 0 0 0 text |||разбить отряд: Intro - Corsairs
 S Lighthouse - Complete | once
-C 0 0 0 text |||Lighthouse у игрока вы
+C 0 0 0 text |||
 S Objetive 01 - Complete | once
 C 0 0 0 flag Objective 01||1|
 S Objetive 02 - Complete | once
@@ -10093,39 +10093,39 @@ S Pelargir - Besiege - Complete | once
 C 0 0 0 flag Flag - Pelargir - Occupied Inner||1|
 C 0 1 0 flag Flag - Pelargir - Occupied Outer||1|
 C 0 2 0 flag Flag - Pelargir - Besiege Burodapan Flee||1|
-C 0 3 0 text |||в зоне Area - Pelargir - Inner Upper: Object List - Besiege Enemies (PlyrInner) не больше 0
+C 0 3 0 text |||
 C 0 4 0 text |||
 C 0 5 0 text |||уничтожить: Burodapan - Horn
 C 0 6 0 text |||уничтожить: Pelargir - Tower 08 Scaffold
 S Pelargir - Besiege - Ship Destroyed | once
 C 0 0 0 text |||ранить: Pelargir - Besiege - Barricade
 S Pelargir - Besiege - Tower Captured 02 | once
-C 0 0 0 text |||Pelargir - Tower 02 у игрока вы
+C 0 0 0 text |||
 C 1 0 0 text |||уничтожить: Pelargir - Tower 02 Scaffold
 S Pelargir - Besiege - Tower Captured 03 | once
-C 0 0 0 text |||Pelargir - Tower 03 у игрока вы
+C 0 0 0 text |||
 C 1 0 0 text |||уничтожить: Pelargir - Tower 03 Scaffold
 S Pelargir - Besiege - Tower Captured 04 | once
-C 0 0 0 text |||Pelargir - Tower 04 у игрока вы
+C 0 0 0 text |||
 C 1 0 0 text |||уничтожить: Pelargir - Tower 04 Scaffold
 S Pelargir - Besiege - Tower Captured 05 | once
-C 0 0 0 text |||Pelargir - Tower 05 у игрока вы
+C 0 0 0 text |||
 C 1 0 0 text |||уничтожить: Pelargir - Tower 05 Scaffold
 S Pelargir - Besiege - Tower Captured 06 | once
-C 0 0 0 text |||Pelargir - Tower 06 у игрока вы
+C 0 0 0 text |||
 C 1 0 0 text |||уничтожить: Pelargir - Tower 06 Scaffold
 S Pelargir - Besiege - Tower Captured 07 | once
-C 0 0 0 text |||Pelargir - Tower 07 у игрока вы
+C 0 0 0 text |||
 C 1 0 0 text |||уничтожить: Pelargir - Tower 07 Scaffold
 S Pelargir - Besiege - Tower Captured 08 | once
-C 0 0 0 text |||Pelargir - Tower 08 у игрока вы
+C 0 0 0 text |||
 C 1 0 0 text |||уничтожить: Pelargir - Tower 08 Scaffold
 S Pelargir - Stealth - Bridge Lower | once
-C 0 0 0 text |||в зоне Area - Pelargir - Inner: AOTROsgiliathSecretDoor (вы) не меньше 1
+C 0 0 0 text |||
 S Pelargir - Stealth - Bridge Passable | once
 C 0 0 0 timer Pelargir - Stealth - Bridge Passable|||
 S Pelargir - Stealth - Complete | once
-C 0 0 0 text |||в зоне Area - Pelargir - Gate Main Lever: AOTROsgiliathSecretDoor (вы) не меньше 1
+C 0 0 0 text |||
 C 1 0 0 timer Debug - Pelargir - Stealth Complete|||
 S Pelargir - Stealth - Firepots Distract 01 Trigger | once
 C 0 0 0 text |||уничтожить: Pelargir - Stealth - Firebombs 01
@@ -10150,13 +10150,13 @@ C 0 0 0 skip |||
 S Pelargir - Stealth - Looters Flee 04 SS | once
 C 0 0 0 skip |||
 S Pelargir - Stealth - Looters Trigger 01 | once
-C 0 0 0 enter Area - Pelargir - Stealth - Looter Trigger 01|||дойти до места «Pelargir, Stealth, Looter Trigger 01» (Aragorn)
+C 0 0 0 enter Area - Pelargir - Stealth - Looter Trigger 01|||дойти до места «Pelargir, Stealth, Looter 01» (Aragorn)
 C 0 1 0 flag Flag - Stealth - Complete||0|
 S Pelargir - Stealth - Looters Trigger 02 | once
-C 0 0 0 enter Area - Pelargir - Stealth - Looter Trigger 02|||дойти до места «Pelargir, Stealth, Looter Trigger 02» (Aragorn)
+C 0 0 0 enter Area - Pelargir - Stealth - Looter Trigger 02|||дойти до места «Pelargir, Stealth, Looter 02» (Aragorn)
 C 0 1 0 flag Flag - Stealth - Complete||0|
 S Pelargir - Stealth - Looters Trigger 03 | once
-C 0 0 0 enter Area - Pelargir - Stealth - Looter Trigger 03|||дойти до места «Pelargir, Stealth, Looter Trigger 03» (Aragorn)
+C 0 0 0 enter Area - Pelargir - Stealth - Looter Trigger 03|||дойти до места «Pelargir, Stealth, Looter 03» (Aragorn)
 C 0 1 0 flag Flag - Stealth - Complete||0|
 S Pelargir - Stealth - Looters Trigger 04 | once
 C 0 0 0 enter Area - Pelargir - Stealth - Approach Gate|||дойти до места «Pelargir, Stealth, Approach Gate» (Aragorn)
@@ -10174,23 +10174,23 @@ C 0 2 0 flag Flag - Stealth - Bridge Lowered||1|
 S Pelargir - Stealth - Start | once
 C 0 0 0 timer Pelargir - Stealth - Start|||
 S Pelargir - Tracking - Occupied Inner | once
-C 0 0 0 text |||Pelargir - Tower 06 у игрока вы
-C 0 1 0 text |||Pelargir - Tower 07 у игрока вы
-C 0 2 0 text |||Pelargir - Tower 08 у игрока вы
-C 1 0 0 text |||Pelargir - Tower 06 у игрока мирные
-C 1 1 0 text |||Pelargir - Tower 07 у игрока мирные
-C 1 2 0 text |||Pelargir - Tower 08 у игрока мирные
+C 0 0 0 text |||
+C 0 1 0 text |||
+C 0 2 0 text |||
+C 1 0 0 text |||
+C 1 1 0 text |||
+C 1 2 0 text |||
 S Pelargir - Tracking - Occupied Outer | once
-C 0 0 0 text |||Pelargir - Tower 02 у игрока вы
-C 0 1 0 text |||Pelargir - Tower 03 у игрока вы
-C 0 2 0 text |||Pelargir - Tower 04 у игрока вы
-C 0 3 0 text |||Pelargir - Tower 05 у игрока вы
-C 1 0 0 text |||Pelargir - Tower 02 у игрока мирные
-C 1 1 0 text |||Pelargir - Tower 03 у игрока мирные
-C 1 2 0 text |||Pelargir - Tower 04 у игрока мирные
-C 1 3 0 text |||Pelargir - Tower 05 у игрока мирные
+C 0 0 0 text |||
+C 0 1 0 text |||
+C 0 2 0 text |||
+C 0 3 0 text |||
+C 1 0 0 text |||
+C 1 1 0 text |||
+C 1 2 0 text |||
+C 1 3 0 text |||
 S Ships - Arena - Start
-C 0 0 0 enter Area - Ships - Arena|||дойти до места «Ships, Arena» (Pelargir - Haven - Ship Player)
+C 0 0 0 enter Area - Ships - Arena|||дойти до места «Ships, Arena» (Pelargir - Haven - Ship)
 S Ships - Complete
 C 0 0 0 text |||
 C 0 1 0 text |||
@@ -10564,20 +10564,20 @@ C 0 0 0 flag Flag - Rescue - Heroes Saved||1|
 C 0 1 0 text |||
 S Rescue - Heroes - Rescued | once
 C 0 0 0 flag Flag - Rescue - Started||1|
-C 0 1 0 area Area - Last Stand Attack Area|||дойти до места «Last Stand Area» (войска)
+C 0 1 0 area Area - Last Stand Attack Area|||дойти до места «Last Stand» (войска)
 C 1 0 0 flag Flag - Debug - Meeting||1|
 S Setup - Heroes Spawn - Boromir | once
 C 0 0 0 text |||
 S Witchking - Complete | once
 C 0 0 0 text |||уничтожить цель
 S Witchking - Setup - Shield Collected
-C 0 0 0 text |||AOTREowynShieldCrate (вы) меньше 4
+C 0 0 0 text |||
 C 0 1 0 counter Counter - Witchking - Shields Collected|2|0|
-C 1 0 0 text |||AOTREowynShieldCrate (вы) меньше 3
+C 1 0 0 text |||
 C 1 1 0 counter Counter - Witchking - Shields Collected|2|1|
-C 2 0 0 text |||AOTREowynShieldCrate (вы) меньше 2
+C 2 0 0 text |||
 C 2 1 0 counter Counter - Witchking - Shields Collected|2|2|
-C 3 0 0 text |||AOTREowynShieldCrate (вы) меньше 1
+C 3 0 0 text |||
 C 3 1 0 counter Counter - Witchking - Shields Collected|2|3|
 S Witchking - Setup - Shield Reset
 C 0 0 0 timer Witchking - Setup - Shield Reset|||
@@ -10729,7 +10729,7 @@ C 0 0 0 area Phase 01 - Approach Caradhras|||дойти до места «Approa
 S Cinematic - Caradhras - End | once
 C 0 0 0 timer Cinematic - Caradhras - End|||
 S Cinematic - Caradhras - Start | once
-C 0 0 0 area Phase 02 - Cinematic - Caradhras Trigger|||дойти до места «Caradhras Trigger» (войска)
+C 0 0 0 area Phase 02 - Cinematic - Caradhras Trigger|||дойти до места «Caradhras» (войска)
 C 1 0 0 timer Cinematic - Caradhras - Start|||
 S Cinematic - Caradhras - Timers | once
 C 0 0 0 timer Cinematic - Caradhras - Timers|||
@@ -10894,15 +10894,15 @@ C 0 2 0 timer Cinematic - Caradhras 02 - End|||
 S Wolf - Attack Start | once
 C 0 0 0 timer Phase 03 - Warg Start|||
 S Wolf - Attack Trigger | once
-C 0 0 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg Area» (Aragorn)
-C 0 1 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg Area» (Boromir)
-C 0 2 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg Area» (Frodo)
-C 0 3 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg Area» (Gandalf)
-C 0 4 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg Area» (Gimli)
-C 0 5 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg Area» (Legolas)
-C 0 6 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg Area» (Merry)
-C 0 7 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg Area» (Pippin)
-C 0 8 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg Area» (Sam)
+C 0 0 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg» (Aragorn)
+C 0 1 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg» (Boromir)
+C 0 2 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg» (Frodo)
+C 0 3 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg» (Gandalf)
+C 0 4 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg» (Gimli)
+C 0 5 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg» (Legolas)
+C 0 6 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg» (Merry)
+C 0 7 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg» (Pippin)
+C 0 8 0 area Phase 03 - Warg Attack Area|||дойти до места «Warg» (Sam)
 S Wolf - Attack Wave 01 | once
 C 0 0 0 timer Wolf - Attack Wave 01|||
 S Wolf - Attack Wave 02 | once
@@ -11046,16 +11046,16 @@ C 0 0 0 counter Barrows - Dead|3|3|
 S Cinematic - Bree 01 - End | once
 C 0 0 0 timer Cinematic - Bree 01 - End|||
 S Cinematic - Bree 01 - Start | once
-C 0 0 0 area Area - Bree - Hobbit Check Outer|||дойти до места «Bree, Hobbit Check Outer» (Frodo)
-C 0 1 0 area Area - Bree - Hobbit Check Outer|||дойти до места «Bree, Hobbit Check Outer» (Sam)
-C 0 2 0 area Area - Bree - Hobbit Check Outer|||дойти до места «Bree, Hobbit Check Outer» (Merry)
-C 0 3 0 area Area - Bree - Hobbit Check Outer|||дойти до места «Bree, Hobbit Check Outer» (Pippin)
+C 0 0 0 area Area - Bree - Hobbit Check Outer|||дойти до места «Bree, Hobbit Outer» (Frodo)
+C 0 1 0 area Area - Bree - Hobbit Check Outer|||дойти до места «Bree, Hobbit Outer» (Sam)
+C 0 2 0 area Area - Bree - Hobbit Check Outer|||дойти до места «Bree, Hobbit Outer» (Merry)
+C 0 3 0 area Area - Bree - Hobbit Check Outer|||дойти до места «Bree, Hobbit Outer» (Pippin)
 S Cinematic - Bree 01 - Timers | once
 C 0 0 0 timer Cinematic - Bree 01 - Timers|||
-C 0 1 0 area Area - Bree - Hobbit Check Inner|||дойти до места «Bree, Hobbit Check Inner» (Frodo)
-C 0 2 0 area Area - Bree - Hobbit Check Inner|||дойти до места «Bree, Hobbit Check Inner» (Sam)
-C 0 3 0 area Area - Bree - Hobbit Check Inner|||дойти до места «Bree, Hobbit Check Inner» (Merry)
-C 0 4 0 area Area - Bree - Hobbit Check Inner|||дойти до места «Bree, Hobbit Check Inner» (Pippin)
+C 0 1 0 area Area - Bree - Hobbit Check Inner|||дойти до места «Bree, Hobbit Inner» (Frodo)
+C 0 2 0 area Area - Bree - Hobbit Check Inner|||дойти до места «Bree, Hobbit Inner» (Sam)
+C 0 3 0 area Area - Bree - Hobbit Check Inner|||дойти до места «Bree, Hobbit Inner» (Merry)
+C 0 4 0 area Area - Bree - Hobbit Check Inner|||дойти до места «Bree, Hobbit Inner» (Pippin)
 S Cinematic - Bree Setup - End | once
 C 0 0 0 timer Cinematic - Bree Setup - End|||
 S Cinematic - Bree Setup - Start | once
@@ -11068,20 +11068,20 @@ C 0 1 0 flag Flag - Failed||0|
 S Cinematic - Ferry - Timers | once
 C 0 0 0 timer Cinematic - Ferry - Timers|||
 S Cinematic - Ferry - Trigger | once
-C 0 0 0 area Ferry Trigger|||дойти до места «Ferry Trigger» (войска)
+C 0 0 0 area Ferry Trigger|||дойти до места «Ferry» (войска)
 C 0 1 0 counter Barrows - Dead|2|3|
-C 1 0 0 area Ferry Trigger|||дойти до места «Ferry Trigger» (войска)
+C 1 0 0 area Ferry Trigger|||дойти до места «Ferry» (войска)
 C 1 1 0 flag Flag - Debug - Ferry||1|
 S Cinematic - Gildor 01 - End | once
 C 0 0 0 timer Cinematic - Gildor 01 - End|||
 S Cinematic - Gildor 01 - Timers | once
 C 0 0 0 timer Cinematic - Gildor 01 - Timers|||
-C 1 0 0 area Gildor - Hobbits Area|||дойти до места «Gildor, Hobbits Area» (Frodo)
-C 1 1 0 area Gildor - Hobbits Area|||дойти до места «Gildor, Hobbits Area» (Merry)
-C 1 2 0 area Gildor - Hobbits Area|||дойти до места «Gildor, Hobbits Area» (Pippin)
-C 1 3 0 area Gildor - Hobbits Area|||дойти до места «Gildor, Hobbits Area» (Sam)
+C 1 0 0 area Gildor - Hobbits Area|||дойти до места «Gildor, Hobbits» (Frodo)
+C 1 1 0 area Gildor - Hobbits Area|||дойти до места «Gildor, Hobbits» (Merry)
+C 1 2 0 area Gildor - Hobbits Area|||дойти до места «Gildor, Hobbits» (Pippin)
+C 1 3 0 area Gildor - Hobbits Area|||дойти до места «Gildor, Hobbits» (Sam)
 S Cinematic - Gildor 01 - Trigger | once
-C 0 0 0 area Gildors Camp Area|||дойти до места «Gildors Camp Area» (войска)
+C 0 0 0 area Gildors Camp Area|||дойти до места «Gildors Camp» (войска)
 C 0 1 0 flag Flag - Failed||0|
 S Fail - End - Barrow
 C 0 0 0 timer Fail - End - Barrow|||
@@ -11118,7 +11118,7 @@ C 3 0 0 text |||уничтожить: Pippin
 C 3 1 0 flag Flag - Bree - Started||1|
 C 4 0 0 text |||уничтожить: Aragorn
 C 4 1 0 flag Flag - Bree - Started||1|
-C 5 0 0 text |||WildStructureHole (вы) не меньше 1
+C 5 0 0 text |||
 C 5 1 0 flag Flag - Bree - Started||1|
 S Fail - Start - Forest | once
 C 0 0 0 text |||уничтожить: Frodo
@@ -11266,7 +11266,7 @@ C 1 4 1 text |||
 S Ambush - Setup - Complete | once
 C 0 0 0 timer Ambush - Ruffians - Start|||
 S Ambush - Setup - Start | once
-C 0 0 0 area Area - Ambush - Reveal|||дойти до места «Reveal» (войска)
+C 0 0 0 area Area - Ambush - Reveal|||дойти до места задания (войска)
 C 0 1 0 flag Flag - Ambush - Started||1|
 S Ambush - Wave 01 - Spawn | once
 C 0 0 0 flag Flag - Ambush - Attack Started||1|
@@ -11576,13 +11576,13 @@ C 0 0 0 area Area - Barrow - Lord 02|||дойти до места «Barrow, Lord
 S Barrow - Lord 02 - Dead
 C 0 0 0 text |||уничтожить: Barrow - Lord 02
 S Barrow - Lord 02 - Trigger | once
-C 0 0 0 area Area - Impassible Barrow Lord 01|||дойти до места «Impassible Barrow Lord 01» (войска)
+C 0 0 0 area Area - Impassible Barrow Lord 01|||дойти до места «Barrow Lord 01» (войска)
 S Barrow - Lord 03 - Attack
 C 0 0 0 area Area - Barrow - Lord 03|||дойти до места «Barrow, Lord 03» (войска)
 S Barrow - Lord 03 - Dead
 C 0 0 0 text |||уничтожить: Barrow - Lord 03
 S Barrow - Lord 03 - Trigger | once
-C 0 0 0 area Area - Impassible Barrow Lord 02|||дойти до места «Impassible Barrow Lord 02» (войска)
+C 0 0 0 area Area - Impassible Barrow Lord 02|||дойти до места «Barrow Lord 02» (войска)
 S Barrow - Sword - Complete | once
 C 0 0 0 area Area - Barrow - Sword|||дойти до места «Barrow, Sword» (мирные)
 S Barrow - Sword - Trigger | once
@@ -11636,7 +11636,7 @@ C 0 0 0 text |||уничтожить: Barrow 04
 S Dead Marshes - Barrow 05 Dead | once
 C 0 0 0 text |||уничтожить: Barrow 05
 S Dead Marshes - Transfer to Fellowship | once
-C 0 0 0 area Area - Dead Marshes Whole Area|||дойти до места «Dead Marshes Whole Area» (войска)
+C 0 0 0 area Area - Dead Marshes Whole Area|||дойти до места «Dead Marshes Whole» (войска)
 S Emyn Muil - Complete | once
 C 0 0 0 area Area - Audio Gollum We led you out|||дойти до места «Audio Gollum We led you out» (войска)
 S Emyn Muil - Gollum Fight Complete | once
@@ -12157,7 +12157,7 @@ C 0 0 0 text |||уничтожить: Burning Debris 10
 S Cinematic - Captain - End | once
 C 0 0 0 timer Cinematic - Captain - End|||
 S Cinematic - Captain - Start | once
-C 0 0 0 area Area - Captain Trigger 02|||дойти до места «Captain Trigger 02» (войска)
+C 0 0 0 area Area - Captain Trigger 02|||дойти до места «Captain 02» (войска)
 C 0 1 0 flag Flag - Crossing Complete||1|
 S Cinematic - Captain - Timers | once
 C 0 0 0 timer Cinematic - Captain - Timers|||
@@ -12168,7 +12168,7 @@ C 0 0 0 timer Cinematic - Crossing North - Timers|||
 S Cinematic - Keep - End | once
 C 0 0 0 timer Cinematic - Keep - End|||
 S Cinematic - Keep - Start | once
-C 0 0 0 area Area - Captain Trigger|||дойти до места «Captain Trigger» (войска)
+C 0 0 0 area Area - Captain Trigger|||дойти до места «Captain» (войска)
 S Cinematic - Keep - Timers | once
 C 0 0 0 timer Cinematic - Keep - Timers|||
 S Crossing - Complete | once
@@ -12417,7 +12417,7 @@ C 0 4 0 text |||уничтожить цель
 C 0 5 0 text |||уничтожить: Cats me
 C 0 6 0 text |||уничтожить: Trolls me
 S Objective 2 complete | once
-C 0 0 0 text |||MordorFortress (вы) не меньше 1
+C 0 0 0 text |||
 S Objective 3 complete | once
 C 0 0 0 text |||уничтожить: King Dain
 S Objective 4 complete | once
@@ -12444,13 +12444,13 @@ S City Destroyed | once
 C 0 0 0 flag FLAG - City_Center - Defense Dead||1|
 C 0 1 0 flag FLAG - City_Right - Defense Dead||1|
 S City_Center Destroyed | once
-C 0 0 0 text |||уничтожить: City_Center - Dwarf Barracks 01
-C 0 1 0 text |||уничтожить: City_Center - Dwarf Barracks 02
+C 0 0 0 text |||уничтожить: City Center - Dwarf Barracks 01
+C 0 1 0 text |||уничтожить: City Center - Dwarf Barracks 02
 S City_Right Destroyed | once
-C 0 0 0 text |||уничтожить: City_Right - Archery Range
-C 0 1 0 text |||уничтожить: City_Right - Dwarf Barracks 02
+C 0 0 0 text |||уничтожить: City Right - Archery Range
+C 0 1 0 text |||уничтожить: City Right - Dwarf Barracks 02
 S Inn Captured - Bonus Objective 1 Complete | once
-C 0 0 0 text |||Inn у игрока вы
+C 0 0 0 text |||
 S Objective 1 - Completed | once
 C 0 0 0 flag FLAG - City Destroyed||1|
 S Objective 2 - Completed | once
@@ -12458,10 +12458,10 @@ C 0 0 0 text |||уничтожить: Castle Citadel
 S Objective 3 - Completed | once
 C 0 0 0 text |||уничтожить: Super Weapon
 S Signal Fire Captured - Bonus Objective 2 Complete | once
-C 0 0 0 text |||Signal Fire у игрока вы
+C 0 0 0 text |||
 S Spider Creeps Captured - Bonus Objective 3 Complete | once
-C 0 0 0 text |||Spider Creep 01 у игрока вы
-C 0 1 0 text |||Spider Creep 02 у игрока вы
+C 0 0 0 text |||
+C 0 1 0 text |||
 W flag FLAG - CITY DESTROYED = City Destroyed
 W flag FLAG - CITY_CENTER - DEFENSE DEAD = City_Center Destroyed
 W flag FLAG - CITY_RIGHT - DEFENSE DEAD = City_Right Destroyed
@@ -12482,21 +12482,21 @@ C 0 0 0 text |||разбить отряд: Elf Beach Def - Inf East
 S Beach - Dead West | once
 C 0 0 0 text |||разбить отряд: Elf Beach Def - Inf West
 S Bonus Objective Complete | once
-C 0 0 0 text |||Outpost у игрока вы
+C 0 0 0 text |||
 S Obj 7 Flag B | once
 C 0 0 0 text |||уничтожить: Fort02
 S Obj 7 Flag C | once
 C 0 0 0 text |||уничтожить: Fort03
 S Objective 1 Complete | once
-C 0 0 0 text |||Port01 у игрока вы
-C 0 1 0 text |||Port02 у игрока вы
+C 0 0 0 text |||
+C 0 1 0 text |||
 S Objective 2 Complete | once
-C 0 0 0 text |||EvilMenCorsairShip (вы) не меньше 3
+C 0 0 0 text |||
 S Objective 3 Complete | once
 C 0 0 0 text |||разбить отряд: Elf Convoy 03
 C 1 0 0 flag Flag - Debug - Beach||1|
 S Objective 4 Complete
-C 0 0 0 text |||разбить отряд: BeachTowerDefense
+C 0 0 0 text |||разбить отряд: Beach Tower Defense
 C 0 1 0 text |||уничтожить: Tower01
 C 0 2 0 text |||уничтожить: Tower02
 C 0 3 0 text |||уничтожить: Tower03
@@ -12536,10 +12536,10 @@ C 0 0 0 flag Flag - Giant 01 Freed||1|
 C 0 1 0 flag Flag - Giant 02 Freed||1|
 C 0 2 0 flag Flag - Giant 03 Freed||1|
 S Bonus Objective 2 Complete
-C 0 0 0 area LorienWestSide|||дойти до места «LorienWestSide» (войска)
+C 0 0 0 area LorienWestSide|||дойти до места «Lorien West Side» (войска)
 S Giant 01 - Transfer Control Timer | once
 C 0 0 0 text |||разбить отряд: Giant Defense Team 01
-C 1 0 0 area Giant01_ReleaseTrigger|||дойти до места «Giant01_ReleaseTrigger» (teamPlayer_2)
+C 1 0 0 area Giant01_ReleaseTrigger|||дойти до места «Giant01 Release»
 S Giant 01 Transfer Control | once
 C 0 0 0 timer Timer - Transfer Giant 01|||
 S Giant 01 Transfer Control__1
@@ -12547,7 +12547,7 @@ C 0 0 0 timer Timer - Transfer Giant 01|||
 C 0 1 0 text |||разбить отряд: Giant Defense Team 01
 S Giant 02 - Transfer Control Timer | once
 C 0 0 0 text |||разбить отряд: Giant Defense Team 02
-C 1 0 0 area Giant02_ReleaseTrigger|||дойти до места «Giant02_ReleaseTrigger» (teamPlayer_2)
+C 1 0 0 area Giant02_ReleaseTrigger|||дойти до места «Giant02 Release»
 S Giant 02 Transfer Control | once
 C 0 0 0 timer Timer - Transfer Giant 02|||
 S Giant 02 Transfer Control__1
@@ -12555,18 +12555,18 @@ C 0 0 0 timer Timer - Transfer Giant 02|||
 C 0 1 0 text |||разбить отряд: Giant Defense Team 02
 S Giant 03 - Transfer Control Timer | once
 C 0 0 0 text |||разбить отряд: Giant Defense Team 03
-C 1 0 0 area Giant03_ReleaseTrigger|||дойти до места «Giant03_ReleaseTrigger» (teamPlayer_2)
+C 1 0 0 area Giant03_ReleaseTrigger|||дойти до места «Giant03 Release»
 S Giant 03 Transfer Control | once
 C 0 0 0 timer Timer - Transfer Giant 03|||
 S Giant 03 Transfer Control__1
 C 0 0 0 timer Timer - Transfer Giant 03|||
 C 0 1 0 text |||разбить отряд: Giant Defense Team 03
 S Mission Objective 1 Complete | once
-C 0 0 0 text |||GuldurGaol (вы) не меньше 1
-C 1 0 0 text |||GuldurLumberMill (вы) не меньше 1
-C 2 0 0 text |||GuldurRuinousTower (вы) не меньше 1
-C 3 0 0 text |||GuldurSorceryTower (вы) не меньше 1
-C 4 0 0 text |||GuldurSpiderLair (вы) не меньше 1
+C 0 0 0 text |||
+C 1 0 0 text |||
+C 2 0 0 text |||
+C 3 0 0 text |||
+C 4 0 0 text |||
 C 5 0 0 text |||
 C 6 0 0 text |||
 C 7 0 0 text |||
@@ -12575,17 +12575,17 @@ C 9 0 0 text |||
 C 10 0 0 text |||
 C 11 0 0 text |||
 S Mission Objective 2 Complete
-C 0 0 0 text |||GoblinHordes (вы) ровно 2
+C 0 0 0 text |||
 S Mission Objective 3 Complete
-C 0 0 0 text |||WildMineShaft (вы) не меньше 2
+C 0 0 0 text |||
 S Mission Objective 4 Complete
-C 0 0 0 text |||GoblinFissure (вы) ровно 1
+C 0 0 0 text |||
 S Mission Objective 5 Complete
 C 0 0 0 text |||
 S Mission Objective 6 Complete
-C 0 0 0 text |||GoblinCaveTroll (вы) ровно 1
+C 0 0 0 text |||
 S Mission Objective 7 Complete
-C 0 0 0 text |||FortressUpgrades (вы) ровно 2
+C 0 0 0 text |||
 S Mission Objective 8 Complete | once
 C 0 0 0 text |||уничтожить: Treehouse 01
 C 0 1 0 text |||уничтожить: Treehouse 02
@@ -12593,24 +12593,24 @@ S Mission Objective 9 Complete | once
 C 0 0 0 text |||уничтожить: Caras Galadhon
 S Revive Heroes Bonus Objective Complete (Black Rider 1)
 C 0 0 0 timer BlackRider1_DetectReviveTimer|||
-C 0 1 0 text |||BlackRider1 у игрока вы
+C 0 1 0 text |||
 S Revive Heroes Bonus Objective Complete (Black Rider 2)
 C 0 0 0 timer BlackRider2_DetectReviveTimer|||
-C 0 1 0 text |||BlackRider2 у игрока вы
+C 0 1 0 text |||
 S Revive Heroes Bonus Objective Complete (Black Rider 3)
 C 0 0 0 timer BlackRider3_DetectReviveTimer|||
-C 0 1 0 text |||BlackRider3 у игрока вы
+C 0 1 0 text |||
 S Revive Heroes Bonus Objective Complete (MoS)
 C 0 0 0 timer MoS_DetectReviveTimer|||
-C 0 1 0 text |||MordorMouthOf (вы) ровно 1
+C 0 1 0 text |||
 S Wait for Non-Scripted Revive Hero Prompt (Black Rider 1)
-C 0 0 0 text |||уничтожить: BlackRider1
+C 0 0 0 text |||уничтожить: Black Rider1
 S Wait for Non-Scripted Revive Hero Prompt (Black Rider 2)
-C 0 0 0 text |||уничтожить: BlackRider2
+C 0 0 0 text |||уничтожить: Black Rider2
 S Wait for Non-Scripted Revive Hero Prompt (Black Rider 3)
-C 0 0 0 text |||уничтожить: BlackRider3
+C 0 0 0 text |||уничтожить: Black Rider3
 S Wait for Non-Scripted Revive Hero Prompt (MoS)
-C 0 0 0 text |||уничтожить: Mouth of
+C 0 0 0 text |||уничтожить: Mouth
 W flag FLAG - GIANT 01 FREED = Giant 01 Transfer Control|Giant 01 Transfer Control__1
 W flag FLAG - GIANT 02 FREED = Giant 02 Transfer Control|Giant 02 Transfer Control__1
 W flag FLAG - GIANT 03 FREED = Giant 03 Transfer Control|Giant 03 Transfer Control__1
@@ -12642,17 +12642,17 @@ C 0 0 0 text |||уничтожить: Elf Base Tower 01
 S Battle Tower 02 Destroyed | once
 C 0 0 0 text |||уничтожить: Elf Base Tower 02
 S Check For Mordor Tower 01 Built
-C 0 0 0 text |||в зоне Area Trigger - Tower 01 Area: GuldurRuinousTower (вы) не меньше 1
-C 1 0 0 text |||в зоне Area Trigger - Tower 01 Area: GuldurRuinousTower_DE (вы) не меньше 1
+C 0 0 0 text |||
+C 1 0 0 text |||
 S Check For Mordor Tower 02 Built
-C 0 0 0 text |||в зоне Area Trigger - Tower 02 Area: GuldurRuinousTower (вы) не меньше 1
-C 1 0 0 text |||в зоне Area Trigger - Tower 02 Area: GuldurRuinousTower_DE (вы) не меньше 1
+C 0 0 0 text |||
+C 1 0 0 text |||
 S Check For Mordor Tower 03 Built
-C 0 0 0 text |||в зоне Area Trigger - Tower 03 Area: GuldurRuinousTower (вы) не меньше 1
-C 1 0 0 text |||в зоне Area Trigger - Tower 03 Area: GuldurRuinousTower_DE (вы) не меньше 1
+C 0 0 0 text |||
+C 1 0 0 text |||
 S Check For Mordor Tower 04 Built
-C 0 0 0 text |||в зоне Area Trigger - Tower 04 Area: GuldurRuinousTower (вы) не меньше 1
-C 1 0 0 text |||в зоне Area Trigger - Tower 04 Area: GuldurRuinousTower_DE (вы) не меньше 1
+C 0 0 0 text |||
+C 1 0 0 text |||
 S Elf Barracks 01 Destroyed | once
 C 0 0 0 text |||уничтожить: Elf Base Barracks 01
 S Elf Barracks 02 Destroyed | once
@@ -12695,11 +12695,11 @@ C 1 0 0 flag Flag - Mordor Tower 02||0|
 C 2 0 0 flag Flag - Mordor Tower 03||0|
 C 3 0 0 flag Flag - Mordor Tower 04||0|
 S Objective 2 Complete | once
-C 0 0 0 area Area Trigger - Reveal Area 02|||дойти до места «Reveal Area 02» (войска)
+C 0 0 0 area Area Trigger - Reveal Area 02|||дойти до места «место задания» (войска)
 S Old Forest Road Reached - Begin Tower Build Phase | once
 C 0 0 0 area Area Trigger - Reveal Whole Map_1|||дойти до места «место задания» (войска)
 S Transfer Spiderlings | once
-C 0 0 0 area Spiderlings Guard Area|||дойти до места «Spiderlings Guard Area» (войска)
+C 0 0 0 area Spiderlings Guard Area|||дойти до места «Spiderlings Guard» (войска)
 W counter COUNTER - ELF BASE DESTROYED = Elf Base Destroyed Counter|Fortress Destroyed|Battle Tower 01 Destroyed|Battle Tower 02 Destroyed|Elf Barracks 01 Destroyed|Elf Barracks 02 Destroyed|Elf Barracks 03 Destroyed|Elf Stables 01 Destroyed|Elf Stables 02 Destroyed
 W flag FLAG - MORDOR TOWER 01 = Check For Mordor Tower 01 Built
 W flag FLAG - MORDOR TOWER 02 = Check For Mordor Tower 02 Built
@@ -12798,7 +12798,7 @@ C 0 0 0 text |||уничтожить: IIM - Area 3 - Bag End
 S IN - Objectives - Complete Objective 1
 C 0 0 0 skip |||
 S IN - Objectives - Complete Objective 2 | once
-C 0 0 0 text |||в зоне IN - Whole Map: WildFortress (вы) не меньше 1
+C 0 0 0 text |||
 S IN - Objectives - Complete Objective 3 | once
 C 0 0 0 counter IN - Counter - Holes Destroyed|3|4|
 S IN - Objectives - Complete Objective 4
@@ -12828,18 +12828,18 @@ C 0 2 0 flag DestroyedMine3||1|
 C 0 3 0 flag DestroyedMine4||1|
 C 0 4 0 flag DestroyedMine5||1|
 S DM1_reward | once
-C 0 0 0 text |||уничтожить: DwarfMine_1
+C 0 0 0 text |||уничтожить: Dwarf Mine 1
 S DM2_reward | once
-C 0 0 0 text |||уничтожить: DwarfMine_2
+C 0 0 0 text |||уничтожить: Dwarf Mine 2
 S DM3_reward | once
-C 0 0 0 text |||уничтожить: DwarfMine_3
+C 0 0 0 text |||уничтожить: Dwarf Mine 3
 S DM4_reward | once
-C 0 0 0 text |||уничтожить: DwarfMine_4
+C 0 0 0 text |||уничтожить: Dwarf Mine 4
 S DM5_reward | once
-C 0 0 0 text |||уничтожить: DwarfMine_5
+C 0 0 0 text |||уничтожить: Dwarf Mine 5
 S FortressComplete | once
-C 0 0 0 area DwarfStructureTestTrigger|||дойти до места «DwarfStructureTestTrigger» (войска)
-C 0 1 0 area DwarfStructureTestTrigger|||дойти до места «DwarfStructureTestTrigger» (войска)
+C 0 0 0 area DwarfStructureTestTrigger|||дойти до места «Dwarf Structure» (войска)
+C 0 1 0 area DwarfStructureTestTrigger|||дойти до места «Dwarf Structure» (войска)
 S MapExpandxxx1
 C 0 0 0 skip |||
 S Objective3 Complete | once
@@ -12850,16 +12850,16 @@ C 0 3 0 flag DrakeDFree||1|
 S Objective4_FindDragonLordXXX | once
 C 0 0 0 timer Objective3Complete|||
 S Release Drakes A | once
-C 0 0 0 text |||уничтожить: GateA
+C 0 0 0 text |||уничтожить: Gate A
 S Release Drakes B | once
-C 0 0 0 text |||уничтожить: GateB
+C 0 0 0 text |||уничтожить: Gate B
 S Release Drakes C | once
-C 0 0 0 text |||уничтожить: GateC
+C 0 0 0 text |||уничтожить: Gate C
 S Release Drakes D | once
-C 0 0 0 text |||уничтожить: GateD1
-C 1 0 0 text |||уничтожить: GateD2
+C 0 0 0 text |||уничтожить: Gate D1
+C 1 0 0 text |||уничтожить: Gate D2
 S StartOutro
-C 0 0 0 area FinalDragonDropoff|||дойти до места «FinalDragonDropoff» (войска)
+C 0 0 0 area FinalDragonDropoff|||дойти до места «Final Dragon Dropoff» (войска)
 W flag DESTROYEDMINE1 = DM1_reward
 W flag DESTROYEDMINE2 = DM2_reward
 W flag DESTROYEDMINE3 = DM3_reward
@@ -12888,7 +12888,7 @@ C 0 0 0 area IIW - East Entrance|||дойти до места «East Entrance» 
 S IIW - Player at S Entrance (Enters Citadel) | once
 C 0 0 0 area IIW - South Entrance|||дойти до места «South Entrance» (войска)
 S IIW - Player in Cavern? | once
-C 0 0 0 area IIW - Player Enters Cavern?|||дойти до места «Player Enters Cavern?» (войска)
+C 0 0 0 area IIW - Player Enters Cavern?|||дойти до места «Enters Cavern?» (войска)
 S _Intro - Camera -  Cut Away - Activate | once
 C 0 0 0 timer _Intro - Timer - Cut Away - Fade|||
 S _Intro - Camera -  Cut Away - Move | once
@@ -12981,11 +12981,11 @@ C 0 0 0 counter IIM - Counter- Area 1 - Mumakil Assault - Type|2|1|
 S IM - Area 3 - Activate? | once
 C 0 0 0 flag I - Area 3 - Player at Entrance?||1|
 S IN - Objectives - Bonus - Complete - 2 | once
-C 0 0 0 text |||IN - Tech Building - Inn - B у игрока вы
-C 0 1 0 text |||IN - Tech Building - Inn - C у игрока вы
-C 0 2 0 text |||IN - Tech Building - Outpost - A у игрока вы
-C 0 3 0 text |||IN - Tech Building - Outpost - B у игрока вы
-C 0 4 0 text |||IN - Tech Building - Outpost - C у игрока вы
+C 0 0 0 text |||
+C 0 1 0 text |||
+C 0 2 0 text |||
+C 0 3 0 text |||
+C 0 4 0 text |||
 S IN - Objectives - Bonus - Complete - 3
 C 0 0 0 area ID - Whole Map|||дойти до места «место задания» (войска)
 S IN - Objectives - Bonus - Complete - 3 - Activate | once
@@ -13002,7 +13002,7 @@ S IN - Objectives - Complete - 3
 C 0 0 0 skip |||
 S IN - Objectives - Complete - 4 | once
 C 0 0 0 text |||уничтожить: IIIM - Area 2 - Mordor Fortress
-C 0 1 0 text |||разбить отряд: AotR - Buildings
+C 0 1 0 text |||разбить отряд: Aot R - Buildings
 S IN - Setup Objectives | once
 C 0 0 0 skip |||
 S Victory Condition - Timers | once
@@ -13056,24 +13056,24 @@ C 0 0 0 skip |||
 S DG Counter - Spawn | once
 C 0 0 0 timer Mordor_Counterattack_Begins_Timer|||
 S Objective 1 Complete | once
-C 0 0 0 text |||Outer_Signal_Fire_North у игрока вы
-C 0 1 0 text |||Outer_Signal_Fire_North должен уцелеть
+C 0 0 0 text |||
+C 0 1 0 text |||Outer Signal Fire North должен уцелеть
 S Objective 1 and 2 Complete Flag | once
-C 0 0 0 text |||Outer_Signal_Fire_North у игрока вы
-C 0 1 0 text |||Outer_Signal_Fire_South у игрока вы
+C 0 0 0 text |||
+C 0 1 0 text |||
 S Objective 2 Complete | once
-C 0 0 0 text |||Outer_Signal_Fire_South у игрока вы
-C 0 1 0 text |||Outer_Signal_Fire_South должен уцелеть
+C 0 0 0 text |||
+C 0 1 0 text |||Outer Signal Fire South должен уцелеть
 S Objective 3 Building Counter | once
 C 0 0 0 skip |||
 S Objective 3 Complete
-C 0 0 0 area Castle - Interior Area|||дойти до места «Castle, Interior Area» (teamPlayer_2)
+C 0 0 0 area Castle - Interior Area|||дойти до места «Castle, Interior»
 C 1 0 0 counter Counter - Objective 3 Building Counter|0|25|
 S Objective 3 Dialogue | once
 C 0 0 0 timer Objective 3 Dialogue Timer|||
 S Objective 3 Dialogue (Delay Timer) | once
 C 0 0 0 flag Both Signal Fires Taken||1|
-C 1 0 0 area Castle - Area Outside|||дойти до места «Castle, Area Outside» (teamPlayer_2)
+C 1 0 0 area Castle - Area Outside|||дойти до места «Castle, Outside»
 S Objective 3 Prompt
 C 0 0 0 text |||дождаться конца реплики
 S Objective 4 Complete | once
@@ -13088,20 +13088,20 @@ C 0 0 0 text |||дождаться конца реплики
 S Objective 5 Prompt
 C 0 0 0 skip |||
 S Signal Fire Bonus Objective Complete | once
-C 0 0 0 text |||Outer_Signal_Fire_North у игрока вы
-C 0 1 0 text |||Outer_Signal_Fire_South у игрока вы
-C 0 2 0 text |||Inner_Signal_Fire1 у игрока вы
-C 0 3 0 text |||Inner_Signal_Fire2 у игрока вы
-C 0 4 0 text |||Inner_Signal_Fire5 у игрока вы
+C 0 0 0 text |||
+C 0 1 0 text |||
+C 0 2 0 text |||
+C 0 3 0 text |||
+C 0 4 0 text |||
 S Spider Lair Bonus Objective Complete | once
-C 0 0 0 text |||уничтожить: SpiderLair1
-C 0 1 0 text |||уничтожить: SpiderLair2
-C 0 2 0 text |||уничтожить: SpiderLair3
-C 0 3 0 text |||уничтожить: SpiderLair4
-C 0 4 0 text |||уничтожить: SpiderLair5
-C 0 5 0 text |||уничтожить: SpiderLair6
-C 0 6 0 text |||уничтожить: SpiderLair7
-C 0 7 0 text |||уничтожить: SpiderLair8
+C 0 0 0 text |||уничтожить: Spider Lair1
+C 0 1 0 text |||уничтожить: Spider Lair2
+C 0 2 0 text |||уничтожить: Spider Lair3
+C 0 3 0 text |||уничтожить: Spider Lair4
+C 0 4 0 text |||уничтожить: Spider Lair5
+C 0 5 0 text |||уничтожить: Spider Lair6
+C 0 6 0 text |||уничтожить: Spider Lair7
+C 0 7 0 text |||уничтожить: Spider Lair8
 W counter COUNTER - OBJECTIVE 3 BUILDING COUNTER = Objective 3 Building Counter
 W flag AOTR - COUNTER TEAM DEAD = DG Counter - Death Counter
 W flag BOTH SIGNAL FIRES TAKEN = Objective 1 and 2 Complete Flag
@@ -13128,7 +13128,7 @@ O SCRIPT:Objective_G07_15 = Bonus Wall Objective complete
 S 1 frame timer init | once
 C 0 0 0 skip |||
 S Bonus Wall Objective complete | once
-C 0 0 0 text |||Dwarven Fortress pieces LIST (вы) не меньше 5
+C 0 0 0 text |||
 S Check for Bonus objective | once
 C 0 0 0 flag Mission Won||1|
 C 0 1 0 text |||Erebor Gate должен уцелеть
@@ -13139,7 +13139,7 @@ C 0 0 0 flag Mission started FLAG||1|
 S Intro Camera Move TEXT | once
 C 0 0 0 timer 1 frame delay TIMER|||
 S Objective 1 Completed | once
-C 0 0 0 text |||в зоне Big Dale AREA: DwarvenFortress (вы) не меньше 1
+C 0 0 0 text |||
 S Objective 2 - complete | once
 C 0 0 0 counter Wave 1 baddies destroyed COUNTER|3|24|
 S Objective 3 - complete | once
@@ -13259,8 +13259,8 @@ C 0 1 0 text |||разбить отряд врагов
 C 1 0 0 flag Flag - Blockade Wave 02 Dead||1|
 C 1 1 0 flag Flag - Blockade Wave 03 Dead||1|
 S Blockade - Docks - Captured | once
-C 0 0 0 text |||Grey Haven - Port East у игрока вы
-C 0 1 0 text |||Grey Haven - Port West у игрока вы
+C 0 0 0 text |||
+C 0 1 0 text |||
 S Blockade - Docks - Ship Counter Complete | once
 C 0 0 0 counter Counter - Battleship Counter|3|4|
 S PS Beach Troops 01 | once
@@ -13274,11 +13274,11 @@ C 0 0 0 skip |||
 S PS Blockade Wave 03 | once
 C 0 0 0 skip |||
 S Setup - Bonus Objective 01 Complete | once
-C 0 0 0 text |||ElvenFireShip (вы) больше 0
+C 0 0 0 text |||
 S Setup - Bonus Objective 02 | once
 C 0 0 0 timer Setup - Bonus Objective 2|||
 S Setup - Bonus Objective 02 Complete
-C 0 0 0 text |||ElvenShoreBombardShip (вы) больше 0
+C 0 0 0 text |||
 S Setup - Objective 01 Complete | once
 C 0 0 0 text |||разбить отряд: Intro Pirates
 S Setup - Objective 02 Complete | once
@@ -13288,7 +13288,7 @@ C 0 0 0 flag Flag - Battle Ships Built||1|
 S Setup - Objective 04 Complete | once
 C 0 0 0 flag Flag - Blockade Destroyed||1|
 S Setup - Objective 05 Complete | once
-C 0 0 0 text |||ElvenTransportShip (вы) больше 0
+C 0 0 0 text |||
 S Setup - Objective 06 Complete | once
 C 0 0 0 text |||
 S Setup - Objective 07 Complete | once

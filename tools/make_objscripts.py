@@ -194,6 +194,13 @@ def say_now(name, args, w):
         return ''
     if '(враги)' in w or '(мирные)' in w:  # a count of the enemy's or bystanders' units in an area
         return ''
+    if w.startswith('в зоне '):  # a count of templates in an area ("в зоне Area - Reveal Whole Map: Enemy - Forces
+        return ''                # List (вы) не меньше 3"): no walk, the area and the list are script names
+    if name in ('PLAYER_HAS_OBJECT_COMPARISON', 'NAMED_OWNED_BY_PLAYER', 'PLAYER_HAS_NUM_UNITS_WITH_UPGRADE'):
+        return ''  # "EvilMenCorsairShip (вы) не меньше 3", "Beacon Flag у игрока вы": template and unit names; the
+        #            objective's own text says what to build or take
+    # "разбить отряд: BeachTowerDefense" -> "Beach Tower Defense"
+    w = re.sub(r'(?<=[a-z])(?=[A-Z])|(?<=\d)(?=[A-Z])', ' ', w).replace('_', ' ')
     if name == 'UNIT_HEALTH':
         cmp = next((a[1] for a in args if a[0] == 6), None)
         s = strs(args)

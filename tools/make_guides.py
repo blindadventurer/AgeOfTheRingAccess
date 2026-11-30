@@ -213,7 +213,18 @@ def spoken(area):
     parts = []
     for p in name.split(' - '):
         p = re.sub(r'\s+AREA$|_\d+$', '', p.strip())  # "Rivendell AREA", "Whole Map_1"
-        if p and not SERVICE.match(p):
+        if SERVICE.match(p):
+            continue
+        # Script writers' words a sighted player never reads (tools\audit_assist.py "raw", 2026-11-30):
+        # "Balins_Tomb_Trigger" -> "Balins Tomb", "LorienWestSide" -> "Lorien West Side", "AT, Troll Plateau"
+        # -> "Troll Plateau", "Annuminas - Decal - Fornost" -> "Annuminas, Fornost", "teamPlayer_2" -> "".
+        p = p.replace('_', ' ')
+        p = re.sub(r'(?<=[a-z])(?=[A-Z])|(?<=\d)(?=[A-Z])', ' ', p)
+        p = re.sub(r'\b(?:team\s*)?Player(?:\s*\d+)?\b|\b(?:team|AT|Area|Trigger|Decal|Reveal|Impass\w*|Flag|Marker|Test)\b'
+                   r'|\bCheck\b(?!\s*Point)',
+                   '', p, flags=re.I)
+        p = re.sub(r'\s+', ' ', p).strip(' ,')
+        if p and not SERVICE.match(p) and not re.fullmatch(r'[\d\s]+', p) and p not in parts:
             parts.append(p)
     # An area named for what it does to the map, not for a place in it.
     if not parts or re.fullmatch(r'(reveal\s+)?whole map', ' '.join(parts), re.I):
@@ -424,6 +435,22 @@ def display(m, template):
     return ('предмет: ' + re.split(r'\s{2,}', name)[0].strip()) if name else ''
 
 
+GENERAL = [
+    (re.compile(r'^\s*(?:build|construct|upgrade|establish|recruit|train|add)\b|\bbuild (?:a|an|the|at least)\b', re.I),
+     'Это задание на стройку: выделите строителя или постройку, откройте режим команд и стройте на своей базе. '
+     'Ваши постройки в сканере, категория мои постройки.'),
+    (re.compile(r'\bmust (?:survive|not (?:be|die|fall))|\bkeep\b.*\balive\b|\bsurvive\b', re.I),
+     'Берегите тех, кого называет задание: держите их позади войска и отводите, когда здоровье падает.'),
+    (re.compile(r'\blevel\b', re.I),
+     'Сражайтесь этим героем: опыт он получает в бою.'),
+]
+
+
+def general_say(text):
+    """The act an objective's own text asks for when its scripts name no place, object or act."""
+    return next((say for rx, say in GENERAL if rx.search(text or '')), '')
+
+
 def main():
     aotr, out_path = sys.argv[1], sys.argv[2]
     lotr = read_str(os.path.join(aotr, 'data', 'lotr.str'))
@@ -457,10 +484,16 @@ def main():
             take = [names.obj(t) if not w else w for t, w in objects if t.upper() in m.pickups][:5]
             if take:
                 phrases.insert(0, 'подобрать, пройдя по предмету: ' + ', '.join(dict.fromkeys(take)))
-            if not places and not objects and not phrases and not d['done']:
+            # No place and no act read from the scripts: the act the objective's own text asks for, so that the
+            # mission assistant's question has an answer (tools\audit_assist.py "nothing", 2026-11-30).
+            general = '' if places or objects or phrases else general_say(m.text(tag))
+            if not places and not objects and not phrases and not d['done'] and not general:
                 continue
             total['objectives'] += 1
             out.write(f'[{tag}]\n; {m.text(tag)}\n')
+            if general:
+                total['say'] += 1
+                out.write(f'say = {general}\n')
             if phrases:
                 total['say'] += 1
                 said = list(dict.fromkeys(clean_words(p, seen) for p in phrases[:5]))
