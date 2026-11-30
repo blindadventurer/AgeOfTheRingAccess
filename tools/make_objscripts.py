@@ -25,12 +25,14 @@ Clause and index follow the file order, which is the order of the runtime lists 
 Condition +0x3C next; the mod checks the counts).
 """
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mapfile  # noqa: E402
 import triggers  # noqa: E402
 from make_guides import spoken  # noqa: E402
+from spoilers import clean_words, unspoil  # noqa: E402
 from objective_places import inside  # noqa: E402
 
 AREA_CONDS = {'NAMED_INSIDE_AREA', 'NAMED_ENTERED_AREA', 'TEAM_INSIDE_AREA_PARTIALLY', 'TEAM_INSIDE_AREA_ENTIRELY',
@@ -173,6 +175,45 @@ def words(name, args):
     return name + (': ' + ', '.join(triggers.bare(x) for x in s) if s else '')
 
 
+# Conditions that say nothing the player can do now, only what the scripts wait for behind the scenes
+# (timers, flags, counters, a team showing up, a unit seen): spoken by "Игра ждёт" as raw script names
+# ("TIMER_EXPIRED: Erebor - Wave - Move Attackers 1"), they told what was coming. No words for them: the
+# tracer still follows their setters to the player's own act (no-spoiler rule, 2026-11-30).
+QUIET = {'TIMER_EXPIRED', 'FLAG', 'COUNTER', 'COUNTER_SECONDS', 'TEAM_HAS_UNITS', 'TYPE_SIGHTED',
+         'UNIT_HAS_OBJECT_STATUS', 'NAMED_DISCOVERED', 'TEAM_DISCOVERED', 'NAMED_ATTACKED_BY_PLAYER',
+         'TEAM_ATTACKED_BY_PLAYER', 'CONDITION_TRUE', 'TEAM_INSIDE_AREA_PARTIALLY', 'TEAM_INSIDE_AREA_ENTIRELY',
+         'TEAM_OUTSIDE_AREA_ENTIRELY', 'DISTANCE_BETWEEN_TEAM'}
+
+
+def say_now(name, args, w):
+    """The words "Игра ждёт" may speak for a condition: what the player does now, with no script names,
+    names of those not met yet, coming events or enemy counts; "" for a condition with nothing to do."""
+    if w.startswith('дойти до места'):  # a walk of the player's own units (kind area or enter), whatever its condition
+        return clean_words(w, '', 'место')
+    if name in QUIET or w.startswith(name):  # the raw fallback of words(): a condition with no wording
+        return ''
+    if '(враги)' in w or '(мирные)' in w:  # a count of the enemy's or bystanders' units in an area
+        return ''
+    if name == 'UNIT_HEALTH':
+        cmp = next((a[1] for a in args if a[0] == 6), None)
+        s = strs(args)
+        target = unspoil(triggers.bare(s[0])) if s else ''
+        return (f'ранить: {target}' if target else 'ранить цель') if cmp in (0, 1) else ''
+    if name == 'PLAYER_TRIGGERED_SPECIAL_POWER':
+        return 'применить способность' if w.startswith('вы:') else ''
+    if name == 'PLAYER_ACQUIRED_SCIENCE':
+        return ''
+    if name == 'DISTANCE_BETWEEN_OBJ':  # "Aragorn и Sauron: расстояние не больше 10 м"
+        s = strs(args)
+        a, b = (unspoil(triggers.bare(x)) for x in (s + ['', ''])[:2])
+        return w if a and b and a == triggers.bare(s[0]) and b == triggers.bare(s[1]) else \
+            (f'{a or b}: подойти к цели' if (a or b) else '')
+    if w.startswith('дойти до места') or re.match(r'^[^:«]{1,40}:', w):
+        return clean_words(w, '', 'место')
+    out = unspoil(w)
+    return out if re.search('[А-Яа-яЁё]', out) and not re.match(r'^\s*(в зоне|и |вне зоны|должен)', out) else ''
+
+
 def kind_of(name, args, m=None):
     s = strs(args)
     first = triggers.bare(s[0]) if s else ''
@@ -294,6 +335,7 @@ def main():
                     unit = triggers.bare(st[0]) if st and st[0] != n else ''
                     w_ = who(unit) if unit else ''
                     w = 'дойти до места «' + spoken(n) + '»' + (f' ({"войска" if w_ == "вы" else w_})' if w_ else '')
+                w = say_now(c[0], c[2], w)
                 out.write(f'C {cl} {j} {int(neg)} {k} {clean(n)}|{cmp}|{val}|{clean(w)}\n')
         for k, n in sorted(want):
             lst = [x for x in setters.get((k, n), []) if x in seen]

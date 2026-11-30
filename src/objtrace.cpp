@@ -139,7 +139,10 @@ struct Tracer {
     std::vector<Place> places;  // unmet "area" conditions with nothing else missing, in the order met
     bool actionable = true;     // the area condition being explained is all its clause still needs
 
+    // Empty words: a condition with nothing the player can do now (timers, flags, a team showing up: objscripts.txt
+    // keeps no words for them since 2026-11-30, the no-spoiler rule); its setters are still followed.
     void Add(const std::wstring& w) {
+        if (w.empty()) return;
         if (std::find(lines.begin(), lines.end(), w) == lines.end()) lines.push_back(w);
     }
 
@@ -159,7 +162,6 @@ struct Tracer {
 
     // A false condition: say it, or follow the scripts that would make it true.
     void Explain(const Cond& c, int depth) {
-        static const wchar_t* cmpWords[] = {L"меньше", L"не больше", L"ровно", L"не меньше", L"больше", L"не"};
         if (c.kind == "flag" || c.kind == "timer" || c.kind == "counter" || c.kind == "seconds") {
             int value = 0;
             bool countdown = false;
@@ -168,11 +170,8 @@ struct Tracer {
                 Add(L"подождать " + std::to_wstring((value + 4) / 5) + L" с");
                 return;
             }
-            if (c.kind == "counter") {
-                const wchar_t* w = c.cmp >= 0 && c.cmp <= 5 ? cmpWords[c.cmp] : L"";
-                Add(Widen(c.name.c_str()) + L": сейчас " + std::to_wstring(have ? value : 0) + L", нужно " + w + L" " +
-                    std::to_wstring((int)c.value));
-            }
+            // A counter is not spoken: its script name and the number it waits for told what was coming
+            // ("Counter - Death Counter East Attackers: сейчас 0, нужно не меньше 3"); its setters tell the act.
             // The keys are upper case (Up on load): the lower-case kind here never matched, so every
             // chain stopped at its first flag until 2026-11-27 ("Игра ждёт: FLAG: Bonus Objective 02").
             std::string key = Up((c.kind == "seconds" ? std::string("counter") : c.kind) + " " + c.name);
@@ -209,7 +208,7 @@ struct Tracer {
                 places.push_back(p);
             }
         }
-        Add((c.neg ? L"не: " : L"") + c.words);
+        if (!c.words.empty()) Add((c.neg ? L"не: " : L"") + c.words);
     }
 
     void Script(const std::string& name, int depth) {

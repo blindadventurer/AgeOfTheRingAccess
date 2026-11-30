@@ -1607,7 +1607,7 @@ std::wstring g_targetName;
 
 const wchar_t* ShelfName(const std::string& k) {
     return k == "#C" ? L"сейчас" : k == "#G" ? L"метки игры" : k == "#M" ? L"метки" : k == "#I" ? L"предметы" : k == "#T" ? L"разговоры"
-           : k == "#S" ? L"дальше по сюжету" : L"все";
+           : k == "#S" ? L"куда идти сейчас" : L"все";  // only while no objective step is open
 }
 
 bool AnyCurrentStep(const Scan& s) {
@@ -3342,7 +3342,7 @@ void MarkShutWays(Scan& s, const std::vector<Objective>& objectives) {
             std::wstring later;
             GateOpensNow(*b[0], &later);
             const std::wstring& w = later.empty() ? b[0]->words : later;
-            e.name += w.empty() ? L", путь пока закрыт, он откроется по ходу миссии" : L", путь пока закрыт. Сначала: " + w;
+            e.name += w.empty() ? L", путь пока закрыт" : L", путь пока закрыт. Сначала: " + w;
         }
     }
     // A route that stalled at a shut way the flood did not foresee: its opening place too.
@@ -3377,7 +3377,7 @@ void MarkShutWays(Scan& s, const std::vector<Objective>& objectives) {
         e.nameSource = "gates.txt";
         e.gateStep = true;
         e.x = x, e.y = y;
-        e.name = st.gate->words.empty() ? L"сначала: сюда, путь дальше откроется по ходу миссии" : L"сначала: " + st.gate->words;
+        e.name = st.gate->words.empty() ? L"сначала: сюда, дальше путь пока закрыт" : L"сначала: " + st.gate->words;
         add.push_back(e);
     }
     s.entries.insert(s.entries.end(), add.begin(), add.end());
@@ -3433,7 +3433,7 @@ std::wstring GateHint(float ux, float uy, float tx, float ty) {
     g_stallGate = best->area;
     g_stallTag = g_routeTag;
     std::wstring there = best->go.empty() ? L"" : L" Место для этого добавлено в цели.";
-    return best->words.empty() ? L"Проход закрыт, он откроется по ходу миссии." + there
+    return best->words.empty() ? L"Проход пока закрыт." + there
                                : L"Проход закрыт. Похоже, сначала нужно: " + best->words + L"." + there;
 }
 
@@ -3492,14 +3492,14 @@ bool GateForNoPath(uint32_t unit, float tx, float ty, float tz, const Gate*& gat
 }
 
 std::wstring GateStepWords(const Gate& g) {
-    return g.words.empty() ? std::wstring(L"дойти до места, где откроется проход") : g.words;
+    return g.words.empty() ? std::wstring(L"дойти до закрытого прохода") : g.words;
 }
 
 // Whether any open objective's guide has a lead to a place near (x, y) whose script still waits:
 // no game call, so a route asks the path check only where a lead could help. Only objectives shown and
 // not done: a finished one's door script that never fired held its lead (audit 2026-11-27).
 // The guides whose leads count now: the open objectives', and the [PRE:] story sections of the ones not
-// shown yet, whose places "дальше по сюжету" lists (26 leads of those sections were never used, audit
+// shown yet, whose places "куда идти сейчас" (shelf #S) lists (26 leads of those sections were never used, audit
 // 2026-11-27 night: Pelargir's water gate and bridge levers before Objective05_RotK).
 std::vector<const Guide*> LeadGuides() {
     std::vector<const Guide*> out;
@@ -4048,7 +4048,7 @@ void RouteTick() {
             g_routeGateWait = now;
             LogLine(L"route: at the opening place of " + Widen(p.waitGate.c_str()) + L", waiting for it to open");
             // Not when it is open already: "Жду" was queued and cut at once by "Проход открылся" (18:59:38).
-            if (!open) Speak(L"На месте. Жду, пока откроется проход.", false);
+            if (!open) Speak(L"На месте. Проход пока закрыт, жду.", false);
         }
         if (!open && now - g_routeGateWait < 180000) {
             g_routeMoved = g_routeLegStart = now;
