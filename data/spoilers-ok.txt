@@ -1,0 +1,5 @@
+; Findings of tools/audit_spoilers.py that are no spoilers (UTF-8).
+; <file or *> | <words that occur in the text> | <reason>
+src/training.cpp | Осада, волны по таймеру | the player's own siege trial in the training menu: waves are what the player switches on
+src/training.cpp | Вызвать волну сейчас | the player's own siege trial in the training menu
+src/scanner.cpp | возможно, мешают другие отряды или идёт сцена | says what may be happening now (a scene playing), not one to come
