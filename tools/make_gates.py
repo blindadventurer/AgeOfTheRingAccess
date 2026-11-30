@@ -32,6 +32,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_guides as G  # noqa: E402
+from spoilers import clean_words  # noqa: E402
 import mapfile  # noqa: E402
 import passmap  # noqa: E402
 import triggers as T  # noqa: E402
@@ -42,10 +43,10 @@ from objective_places import inside  # noqa: E402
 HAND = {
     # map good westfold (read 2026-11-14): the town opens by "Counter - Death Counter Peasant Attackers"
     # (+1 per attacker team gone, "PS Peasant Attackers"). Waves start at "Area - Castle South Inner".
-    'Area - Castle Centre Inner': 'войти в город через южные ворота и разбить там первые 2 отряда врагов',
-    'Area - Impassible Plateu': 'разбить в городе 4 отряда врагов',
-    'Area - Impassible Centre Approach': 'разбить в городе 4 отряда врагов',
-    'Area - Castle Keep': 'разбить в городе все 6 отрядов врагов, начиная от южных ворот',
+    'Area - Castle Centre Inner': 'войти в город через южные ворота и разбить там врагов',
+    'Area - Impassible Plateu': 'разбить врагов в городе',
+    'Area - Impassible Centre Approach': 'разбить врагов в городе',
+    'Area - Castle Keep': 'разбить врагов в городе, начиная от южных ворот',
     "Bilbo - Gollum's Cave Entry": 'подобрать Кольцо',
     # map good isengard (read 2026-11-15): "Castle - All Buildings Destroyed" waits for "Counter - Buildings
     # Alive" <= 0, a counter the buildings' deaths lower, then Treebeard's "To the Dam!".
@@ -60,11 +61,11 @@ HAND = {
     'Impassible Area - Gladden 02': 'найти Исилдура героем Элендуром',
     # map good lothlorien: Cutoff and the bridges open at "Bridge Attack - Complete", two objectives on;
     # "разбить: Bridge Assault" sent the player to a fight that does not exist yet (2026-11-07 01:23:34).
-    'Impassible - Starting Phase Cutoff': 'спасти Братство на юге, потом разбить орков у южной переправы',
-    'Lothlorien - Bridge North West': 'спасти Братство на юге, потом разбить орков у южной переправы',
-    'Lothlorien - Bridge South West': 'спасти Братство на юге, потом разбить орков у южной переправы',
-    'Lothlorien - Bridge South East': 'спасти Братство на юге, потом разбить орков у южной переправы',
-    'Lothlorien - Reveal Trigger': 'разбить всех орков у реки и шамана Уршака',
+    'Impassible - Starting Phase Cutoff': 'спасти Братство на юге',
+    'Lothlorien - Bridge North West': 'спасти Братство на юге',
+    'Lothlorien - Bridge South West': 'спасти Братство на юге',
+    'Lothlorien - Bridge South East': 'спасти Братство на юге',
+    'Lothlorien - Reveal Trigger': 'разбить орков у реки',
     'Impassible - Fellowship Ford': 'разбить первые отряды орков у реки',
     # Lothlorien's goblin caves: the walk back names "Force North", unproven; the mission was won without
     # a word here (2026-11-07), so none is given (empty words: "откроется по ходу миссии").
@@ -74,21 +75,21 @@ HAND = {
     # "... - Setup Landing" (Aragorn in the city), "... - Bridge Passable" (bridge lever), firepots,
     # "Cinematic - Angbor - Start" (main gate), the barricade ship at 3 %, the Haven scenes.
     'Area - Intro - Impassable': 'разбить корсаров у горящей башни',
-    'Area - Beach - Impassible Left': 'откроется, когда Арагорн откроет главные ворота города',
+    'Area - Beach - Impassible Left': 'открыть Арагорном главные ворота города',
     'Area - Lighthouse - Impassible': 'захватить маяк Арагорном',
     'Area - Pelargir - Bridge 01 Ship Approach': 'высадить Арагорна с лодки в городе',
     'Area - Pelargir - Gate Main Impassible': 'взорвать Арагорном склад горшков с огнём',
-    'Area - Pelargir - Impassible Barrier 01': 'откроется, когда Арагорн откроет главные ворота города',
+    'Area - Pelargir - Impassible Barrier 01': 'открыть Арагорном главные ворота города',
     'Area - Pelargir - Impassible Bridge 01 A': 'опустить мост рычагом у моста, Арагорном',
     'Area - Pelargir - Impassible Bridge 01 B': 'опустить мост рычагом у моста, Арагорном',
     'Area - Pelargir - Outer': 'опустить мост рычагом у моста, Арагорном',
     'Area - Pelargir - Reinforcement Landing': 'опустить мост рычагом у моста, Арагорном',
     'Area - Pelargir - Inner Barricade': 'разбить корабль-заграждение',
-    'Area - Pelargir - Haven': 'откроется после морского боя у цитадели',
-    'Area - Pelargir - Haven Aproach': 'откроется после морского боя у цитадели',
-    'Area - Pelargir - Haven Arena': 'откроется после морского боя у цитадели',
-    'Area - Pelargir - Haven Arena Impassible': 'откроется после морского боя у цитадели',
-    'Area - Pelargir - Haven Landing': 'откроется после морского боя у цитадели',
+    'Area - Pelargir - Haven': '',
+    'Area - Pelargir - Haven Aproach': '',
+    'Area - Pelargir - Haven Arena': '',
+    'Area - Pelargir - Haven Arena Impassible': '',
+    'Area - Pelargir - Haven Landing': '',
 }
 # Where to go for those walls, read by hand with them (empty: nothing to walk to, the story opens it).
 HAND_GO = {
@@ -217,7 +218,7 @@ class Map:
                 if not teams or need > len(teams):
                     continue
                 pts = self.team_points(teams[:need])
-                out.append((f'разбить {need} {teams_word(need)} врагов', d, pts))
+                out.append(('разбить врагов', d, pts))  # no enemy counts (no-spoiler rule)
         return out
 
     def lever_acts(self, chain):
@@ -507,7 +508,7 @@ def main():
                 cands.append((a is None, mp.circular, len(m.trace([s], set())), a[1] if a else 99, s['name'], a))
             cands.sort(key=lambda c: c[:4])
             chosen = cands[0][5]
-            words = HAND[area] if area in HAND else (chosen[0] if chosen else '')
+            words = HAND[area] if area in HAND else (clean_words(chosen[0], '', 'место') if chosen and chosen[0] else '')
             go = HAND_GO[area] if area in HAND_GO else (chosen[2] if chosen else [])
             xs, ys = [p[0] for p in pts], [p[1] for p in pts]
             total['known'] += bool(words)

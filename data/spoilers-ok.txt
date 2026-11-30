@@ -3,3 +3,8 @@
 src/training.cpp | Осада, волны по таймеру | the player's own siege trial in the training menu: waves are what the player switches on
 src/training.cpp | Вызвать волну сейчас | the player's own siege trial in the training menu
 src/scanner.cpp | возможно, мешают другие отряды или идёт сцена | says what may be happening now (a scene playing), not one to come
+data/guides-auto.ini | Witch-king's Sanctum | a building of the Angmar faction the player builds (its name in the game's build menu), not the character
+data/guides.ini | четыре отряда Гондора | the player's own units at the start, not enemies
+data/guides.ini | Нужна одна и та же броня на трёх отрядах | the player's own battalions the objective asks to upgrade (its text: at least three battalions)
+data/guides.ini | Разведку ведут два всадника Эомера | the player's own two riders, in "мои"
+data/guides.ini | от первой к последней | the order of the path's points the player walks now, not a later event

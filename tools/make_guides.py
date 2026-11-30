@@ -25,6 +25,7 @@ import mapfile  # noqa: E402
 import objective_places as op  # noqa: E402
 import triggers as T  # noqa: E402
 from missions_audit import read_objects_ini, read_str, resolved, walk_ini  # noqa: E402
+from spoilers import clean_words  # noqa: E402
 
 REACH = re.compile(r'INSIDE_AREA|ENTERED_AREA|UNITS_IN_AREA|IN_TRIGGER_AREA', re.I)
 ENEMY = re.compile(r'^(PlyrCreeps|PlyrEvil|PlyrMordor|PlyrIsengard|PlyrGoblin|Player_[2-9])', re.I)
@@ -440,7 +441,11 @@ def main():
             continue
         names.for_map(mdir, m.strs)
         out.write(f'\n; ===== {folder}\n')
+        # The game's texts of the objectives shown so far: a name in them is no spoiler (tools/spoilers.py).
+        seen = ''
         for i, tag in enumerate(m.tags):
+            before = seen
+            seen += ' ' + m.text(tag)
             d = m.objective(i)
             # Lord of the Rings: "Defend the gate": the gate falling ends it, it is no target.
             m.keep = bool(KEEP.search(m.text(tag)))
@@ -458,16 +463,17 @@ def main():
             out.write(f'[{tag}]\n; {m.text(tag)}\n')
             if phrases:
                 total['say'] += 1
-                out.write('say = Что сделать: ' + '; '.join(phrases[:5]) + '.\n')
+                said = list(dict.fromkeys(clean_words(p, seen) for p in phrases[:5]))
+                out.write('say = Что сделать: ' + '; '.join(said) + '.\n')
             if d['done']:
                 out.write(f"complete = {d['done'][0]}\n")
             best = None
             for words, x, y, via in places[:12]:
                 if words.startswith(LEAD):  # used by the mod only when the game finds no path
-                    out.write(f'lead = {words[1:]} | {x:.0f} {y:.0f} | {via}\n')
+                    out.write(f'lead = {clean_words(words[1:], seen)} | {x:.0f} {y:.0f} | {via}\n')
                     continue
                 total['places'] += 1
-                out.write(f'place = {words} | {x:.0f} {y:.0f} | {via}\n')
+                out.write(f'place = {clean_words(words, seen)} | {x:.0f} {y:.0f} | {via}\n')
                 for lab, wx, wy in m.paths:
                     if (wx - x) ** 2 + (wy - y) ** 2 <= 60 ** 2:
                         q = (wx - x) ** 2 + (wy - y) ** 2
@@ -475,7 +481,7 @@ def main():
                             best = (q, lab, x, y)
             for t, words in objects[:12]:
                 total['objects'] += 1
-                out.write(f'object = {t} | {words}\n')
+                out.write(f'object = {t} | {clean_words(words, seen) if words else words}\n')
             if best:
                 total['paths'] += 1
                 # The place it serves: an objective's chain can cross stories, and a path of
@@ -488,7 +494,7 @@ def main():
                 out.write(f'[PRE:{tag}]\n')
                 for words, x, y, via in lead[:6]:
                     kind = 'lead' if words.startswith(LEAD) else 'place'
-                    out.write(f'{kind} = {words.lstrip(LEAD)} | {x:.0f} {y:.0f} | {via}\n')
+                    out.write(f'{kind} = {clean_words(words.lstrip(LEAD), before)} | {x:.0f} {y:.0f} | {via}\n')
     out.close()
     print(total)
 

@@ -35,28 +35,13 @@ PATTERNS = [
                        r"за каждой|за ним\w*|за ней)(?![а-яё])"),
     ("сцена или бой", r"(?<![а-яё])(?:сцен(?!ари)\w*|ролик\w*|заставк\w*|поединок\w*|поединк\w*|бой с\b|битв\w* с\b|"
                       r"засад\w*|подкреплени\w*|босс\w*|волн\w*)(?![а-яё])"),
-    ("число врагов", r"(?<![а-яё])(?:\d+|два|две|три|четыре|пять|шесть|семь|восемь|оба|обоих|обе|обеих|всех)\s+"
+    ("число врагов", r"(?<![а-яё])(?:\d+|два|две|три|четыре|пять|шесть|семь|восемь|оба|обоих|обе|обеих)\s+"
                      r"(?:отряд\w*|враг\w*|корабл\w*|лорд\w*|призрак\w*|орк\w*|волн\w*|групп\w*|стражник\w*|"
                      r"тролл\w*|всадник\w*|защитник\w*)(?![а-яё])"),
 ]
 
-# Characters and bosses a mission brings in on the way: English name -> the forms the texts use. A mention
-# is a finding unless the game's own text of that objective names them (data/maptext.txt, the objective's
-# tag; "; " comment of a generated section) or data/spoilers-ok.txt accepts it.
-NAMES = {
-    "Balrog": ["Балрог", "Balrog"], "Shelob": ["Шелоб", "Shelob"], "Witch-king": ["Король-чародей", "Короля-чародея", "Witch-king"],
-    "King of the Dead": ["Король мёртвых", "Короля мёртвых", "Королю мёртвых", "Королём мёртвых", "King of the Dead"],
-    "Sharku": ["Шарку", "Sharku"], "Kassimir": ["Кассимир", "Kassimir"], "Buradapan": ["Бурадапан", "Buradapan"],
-    "Amdir": ["Амдир", "Amdir"], "Urshak": ["Уршак", "Urshak"], "Seer": ["провидец", "провидца", "Seer"],
-    "Witch": ["Костяная ведьма", "Костяной ведьмы", "Bone Witch"], "Polemarch": ["Полемарх", "Polemarch"],
-    "Wight": ["лорд-призрак", "лорда-призрака", "Wight Lord"], "Hasharin": ["хашарин", "Hasharin"],
-    "Angbor": ["Ангбор", "Angbor"], "Karna": ["Карны", "Karna"], "Saruman": ["Саруман", "Saruman"],
-    "Sauron": ["Саурон", "Sauron"], "Nazg": ["назгул", "Nazgul", "Nazgûl"], "Assassin": ["ассасин", "Assassin"],
-}
-NAME_RE = [(eng, re.compile("|".join(re.escape(f) for f in forms), re.I)) for eng, forms in NAMES.items()]
-
-# English event words left in area names the generators speak ("Cinematic - Balrog - Start").
-EVENT_RE = re.compile(r"\b(?:Cinematic|Cine|CINE|Ambush\w*|Reinforce\w*|Spawn\w*|Boss\w*|Waves?|Duel|Arriv\w*|Appear\w*|Betray\w*)\b")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from spoilers import EVENT_RE, NAME_RES as NAME_RE  # noqa: E402  (one list for the audit and the generators)
 
 COMPILED = [(c, re.compile(p, re.I)) for c, p in PATTERNS]
 
@@ -104,22 +89,57 @@ def map_texts():
     return out
 
 
+def objective_texts():
+    """tag (upper) -> (texts of the map's objectives up to it, texts before it), from the "; " lines that
+    tools/make_guides.py writes under each objective of guides-auto.ini (the game's own objective texts,
+    in the map's order)."""
+    out, seen, tag = {}, "", None
+    path = os.path.join(ROOT, "data", "guides-auto.ini")
+    if not os.path.exists(path):
+        return out
+    for line in open(path, encoding="utf-8"):
+        s = line.rstrip("\n")
+        if s.startswith("; ====="):
+            seen, tag = "", None
+        elif s.startswith("[SCRIPT:") or s.startswith("[PRE:"):
+            tag = None if s.startswith("[PRE:") else s.strip()[1:-1].upper()
+        elif s.startswith("; ") and tag and tag not in out:
+            out[tag] = (seen + " " + s[2:], seen)
+            seen += " " + s[2:]
+    return out
+
+
 def spoken_data(rel):
     """(line number, text) of the words a data file gives the mod to speak."""
     path = os.path.join(ROOT, rel)
     texts = map_texts()
+    objs = objective_texts()
     shown = ""
+    # guides-auto.ini: the texts of the map's objectives so far (its sections follow the map's order);
+    # a [PRE:X] section leads to X, so only the texts before X count there.
+    auto = rel.endswith("guides-auto.ini")
+    map_seen, before = "", {}
     for n, line in enumerate(open(path, encoding="utf-8"), 1):
         s = line.rstrip("\n")
+        if auto and s.startswith("; ====="):
+            map_seen, before = "", {}
+            continue
         if s.startswith("[") and s.rstrip().endswith("]"):
             # A section: the game's own text of its objective ([PRE:] sections lead to one not shown yet).
             tag = s.strip()[1:-1]
             for pre in ("PRE:", "HINT:"):
                 tag = tag[len(pre):] if tag.upper().startswith(pre) else tag
-            shown = "" if s.upper().startswith("[PRE:") else texts.get(tag.upper(), "")
+            if s.upper().startswith("[PRE:"):
+                shown = before.get(tag.upper(), map_seen) if auto else objs.get(tag.upper(), ("", ""))[1]
+            elif auto:
+                before.setdefault(tag.upper(), map_seen)
+                shown = map_seen + " " + texts.get(tag.upper(), "")
+            else:  # hand guides: the game's texts of this objective and the map's earlier ones, or a hint's
+                shown = objs.get(tag.upper(), ("", ""))[0] + " " + texts.get(tag.upper(), "")
             continue
-        if s.startswith("; ") and rel.endswith("guides-auto.ini") and not s.startswith("; ====="):
+        if s.startswith("; ") and auto:
             shown += " " + s[2:]  # the generated sections quote the objective's text
+            map_seen += " " + s[2:]
             continue
         if not s or s.lstrip().startswith(";") or s.startswith("["):
             continue
@@ -138,7 +158,13 @@ def spoken_data(rel):
         m = re.match(r"\s*([a-z#]+)\s*=\s*(.*)", s)
         if not m or m.group(1) not in DATA_KEYS:
             continue
-        words = m.group(2).split("|")[0] if m.group(1) != "say" else m.group(2)
+        fields = m.group(2).split("|")
+        if m.group(1) == "say":
+            words = m.group(2)
+        elif m.group(1) == "object":  # "object = <template> | <words>": the template is no speech
+            words = fields[1] if len(fields) > 1 else ""
+        else:
+            words = fields[0]
         yield n, words.strip(), shown
 
 
