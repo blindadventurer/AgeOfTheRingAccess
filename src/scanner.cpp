@@ -5439,11 +5439,13 @@ namespace {
 // repeat, Shift+Home what the game waits for (or the step's details). The scanner keys rest while
 // it is on.
 
-enum MQKind { kMQStep, kMQEnemies, kMQFlag, kMQPickup, kMQSelect };
-enum MOKind { kMOWalk, kMOWalkFight, kMOOrder, kMOOrderFight, kMOCamera, kMOExplain, kMOSmart, kMOAttack, kMOCapture, kMOMove, kMOSelectAll, kMOSkip };
+enum MQKind { kMQStep, kMQEnemies, kMQFlag, kMQPickup, kMQSelect, kMQWounded, kMQBase, kMQPower };
+enum MOKind { kMOWalk, kMOWalkFight, kMOOrder, kMOOrderFight, kMOCamera, kMOExplain, kMOSmart, kMOAttack, kMOCapture, kMOMove, kMOSelectAll,
+              kMOCast, kMORetreat, kMOSelectOne, kMOSkip };
 struct MOption {
     MOKind kind = kMOSkip;
     std::wstring words;
+    int arg = 0;  // kMOCast: which of the question's powers
 };
 struct MQuestion {
     MQKind kind = kMQStep;
@@ -5454,7 +5456,25 @@ struct MQuestion {
     bool placed = false;
     uint32_t flag = 0;      // a step whose place is a capture flag (within 30 m): its flag
     float fx = 0, fy = 0, fz = 0;
+    // A wounded hero (goal 5, 2026-11-30): a safe spot by the player's own units, and a ready heal.
+    bool safe = false;
+    float sx = 0, sy = 0;
+    uint32_t caster = 0;                                     // kMQWounded: the hero whose heal is ready
+    std::vector<std::pair<std::string, std::wstring>> powers;  // ready abilities: button, label
 };
+
+// Ready special powers per hero, kept 2 s: each timer read writes a log line and MissionAdvise runs on
+// every key of the assistant. Cleared when one is cast.
+std::map<uint32_t, std::pair<DWORD, std::vector<CommandsReadyPower>>> g_powerCache;
+const std::vector<CommandsReadyPower>& ReadyPowersOf(uint32_t hero) {
+    auto it = g_powerCache.find(hero);
+    if (it == g_powerCache.end() || GetTickCount() - it->second.first > 2000) {
+        if (g_powerCache.size() > 64) g_powerCache.clear();
+        it = g_powerCache.insert_or_assign(hero, std::make_pair(GetTickCount(), CommandsReadyPowers(hero))).first;
+    }
+    return it->second.second;
+}
+std::map<uint32_t, int> g_buildingHealth;  // own buildings' health at the last advice (a drop: under attack)
 
 bool g_mission = false, g_mInOptions = false;
 std::vector<MQuestion> g_mq;
@@ -5469,12 +5489,78 @@ void MissionAdvise() {
     g_mq.clear();
     Scan s = RunScan(true);
     UpdateReference(s);
-    bool selected = !Selection().empty();
+    std::vector<uint32_t> sel = Selection();
+    bool selected = !sel.empty();
     if (!selected) {
         MQuestion q;
         q.kind = kMQSelect;
         q.text = L"Ничего не выделено. Выделить всё войско?";
         g_mq.push_back(q);
+    }
+    // The enemies seen now, by position (wounded heroes, buildings under attack, abilities).
+    std::vector<std::pair<float, float>> foes;
+    for (uint32_t o : ScannerVisibleEnemies()) {
+        float x = 0, y = 0, z = 0;
+        ReadPosition(o, x, y, z);
+        if (x != 0 || y != 0) foes.push_back({x, y});
+    }
+    auto foesNear = [&foes](float x, float y, float r) {
+        int n = 0;
+        for (const auto& f : foes) n += std::hypot(f.first - x, f.second - y) <= r;
+        return n;
+    };
+    // Own heroes below 40 % (goal 5, 2026-11-30): pull back to the own units with no enemy by them, or a
+    // ready heal of a hero within 80 m (command mode's quick cast gives it the nearest fitting ally).
+    for (const Entry& e : s.entries) {
+        if (!e.addr || e.kind != kHeroes || e.category != kMine) continue;
+        int p = HealthPercent(e.addr);
+        if (p <= 0 || p >= 40) continue;
+        MQuestion q;
+        q.kind = kMQWounded;
+        q.addr = e.addr;
+        q.x = e.x, q.y = e.y, q.z = e.z;
+        q.placed = true;
+        float best = 0;
+        for (const Entry& f : s.entries) {
+            if (!f.addr || f.addr == e.addr || f.category != kMine || f.kind == kBuildings) continue;
+            float d = std::hypot(f.x - e.x, f.y - e.y);
+            if (d < 150.f || foesNear(f.x, f.y, 250.f)) continue;
+            if (!q.safe || d < best) q.safe = true, best = d, q.sx = f.x, q.sy = f.y;
+        }
+        for (const Entry& h : s.entries) {
+            if (q.caster || !h.addr || h.kind != kHeroes || h.category != kMine || std::hypot(h.x - e.x, h.y - e.y) > 800.f) continue;
+            for (const CommandsReadyPower& pw : ReadyPowersOf(h.addr))
+                if (pw.heals) { q.caster = h.addr, q.powers.push_back({pw.button, pw.label + L" (" + h.name + L")"}); break; }
+        }
+        q.text = e.name + L": здоровье " + std::to_wstring(p) + L"%" + (foesNear(e.x, e.y, 300.f) ? L", враги рядом" : L"") +
+                 (q.caster ? L", готово лечение" : L"") + L". Что делать?";
+        g_mq.push_back(q);
+    }
+    // Own buildings under attack: enemies within 30 m and the health lower than at the last advice or
+    // below 95 %. Two questions at most.
+    {
+        int asked = 0;
+        std::map<uint32_t, int> now;
+        for (const Entry& e : s.entries) {
+            if (!e.addr || e.kind != kBuildings || e.category != kMine) continue;
+            int p = HealthPercent(e.addr);
+            if (p <= 0) continue;
+            now[e.id] = p;
+            auto was = g_buildingHealth.find(e.id);
+            bool dropped = was != g_buildingHealth.end() && p < was->second;
+            int n = foesNear(e.x, e.y, 300.f);
+            if (!n || (p >= 95 && !dropped) || asked >= 2) continue;
+            MQuestion q;
+            q.kind = kMQBase;
+            q.addr = e.addr;
+            q.x = e.x, q.y = e.y, q.z = e.z;
+            q.placed = true;
+            q.text = L"Постройка под ударом: " + e.name + L", здоровье " + std::to_wstring(p) + L"%, врагов рядом " + std::to_wstring(n) +
+                     L", " + WhereWords(e.x, e.y) + L". Что делать?";
+            g_mq.push_back(q);
+            ++asked;
+        }
+        g_buildingHealth.swap(now);
     }
     // The steps of the open objectives, in the "сейчас" order (main ones first).
     std::vector<const Entry*> steps;
@@ -5525,6 +5611,30 @@ void MissionAdvise() {
             q.x = bx, q.y = by;
             q.text = L"Враги рядом: " + std::to_wstring(n) + L". Ближайший: " + name + L", " + WhereWords(bx, by) + L". Что делать?";
             g_mq.push_back(q);
+        }
+    }
+    // Ready abilities of the selected own heroes with enemies within 50 m (goal 5): one question a hero,
+    // its ready abilities that are not heals or buffs as the answers. Three heroes at most.
+    {
+        int asked = 0;
+        for (const Entry& e : s.entries) {
+            if (asked >= 3) break;
+            if (!e.addr || e.kind != kHeroes || e.category != kMine) continue;
+            if (std::find(sel.begin(), sel.end(), e.addr) == sel.end() || !foesNear(e.x, e.y, 500.f)) continue;
+            MQuestion q;
+            q.kind = kMQPower;
+            q.addr = e.addr;
+            q.x = e.x, q.y = e.y, q.z = e.z;
+            std::wstring names;
+            for (const CommandsReadyPower& pw : ReadyPowersOf(e.addr)) {
+                if (pw.helps || q.powers.size() >= 4) continue;
+                q.powers.push_back({pw.button, pw.label});
+                names += (names.empty() ? L"" : L", ") + pw.label;
+            }
+            if (q.powers.empty()) continue;
+            q.text = L"У героя " + e.name + L" готово: " + names + L". Враги рядом. Применить?";
+            g_mq.push_back(q);
+            ++asked;
         }
     }
     // Capture flags and pick-ups close by (100 and 80 m).
@@ -5604,6 +5714,22 @@ void MissionOpen() {
             add(kMOCamera, L"Камера к ним");
             break;
         case kMQFlag: add(kMOCapture, L"Захватить флаг. Советую"); add(kMOCamera, L"Только камера туда"); break;
+        case kMQWounded:
+            if (q.caster) add(kMOCast, L"Лечение: " + q.powers[0].second + L". Советую");
+            if (q.safe) add(kMORetreat, L"Отвести к своим, " + WhereWords(q.sx, q.sy) + (q.caster ? L"" : L". Советую"));
+            add(kMOSelectOne, L"Выделить только его");
+            add(kMOCamera, L"Камера к нему");
+            break;
+        case kMQBase:
+            add(kMOOrderFight, L"Послать выделенных туда, с боем по пути. Советую");
+            add(kMOCamera, L"Камера туда");
+            break;
+        case kMQPower:
+            for (size_t i = 0; i < q.powers.size(); ++i) {
+                add(kMOCast, L"Применить " + q.powers[i].second + L" по ближайшей цели" + (i == 0 ? L". Советую" : L""));
+                g_mo.back().arg = (int)i;
+            }
+            break;
         case kMQPickup:
             add(kMOMove, L"Подобрать: идти прямо, с боем по пути. Советую");
             add(kMOWalkFight, L"Подобрать: по маршруту, с боем по пути");
@@ -5674,6 +5800,22 @@ void MissionAnswer() {
         case kMOMove:
             // Pick-ups are taken by walking over them: a fight-move gets there and stops on the spot.
             Speak(FightMove(q.x, q.y, q.z) ? std::wstring(L"Идут подобрать, с боем по пути") : L"Приказ не прошёл", true);
+            break;
+        case kMOCast: {
+            g_powerCache.clear();
+            uint32_t hero = q.kind == kMQWounded ? q.caster : q.addr;
+            if (o.arg < 0 || o.arg >= (int)q.powers.size() || !CommandsCastReady(hero, q.powers[o.arg].first))
+                Speak(L"Умение не применено: героя не удалось выделить или у него нет этой кнопки", true);
+            break;  // command mode's quick cast speaks the target
+        }
+        case kMORetreat:
+            // The hero's own move, no selection change (the cart and the route walks use it the same way).
+            MoveObjectTo(q.addr, q.sx, q.sy, 0);
+            Speak(L"Отходит к своим", true);
+            break;
+        case kMOSelectOne:
+            SelectObjectsDirect({q.addr});
+            Speak(L"Выделен " + NameOf(q.addr), true);
             break;
         case kMOSkip: Speak(L"Пропущено", true); break;
     }

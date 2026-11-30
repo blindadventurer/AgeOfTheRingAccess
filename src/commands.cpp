@@ -1423,3 +1423,74 @@ void CommandsKeys(bool gameFocused) {
     if (end && shift) ToggleAutocast();
     else if (end) Activate(ctrl);
 }
+
+// ---- Ready abilities for the mission assistant (2026-11-30, goal 5 of ЦЕЛИ.txt) ----
+// Reads only what command mode reads: the object's command set (SetOf), each button's special power and
+// its timer (ScannerPowerReadyIn, Ghidra 2026-11-25). The cast is command mode's own quick cast (Activate
+// with Ctrl: the button's window pressed, AutoApply gives the waiting ability the nearest fitting target),
+// with the hero selected alone as MakeOwnerShown does; no other game function is called.
+std::vector<CommandsReadyPower> CommandsReadyPowers(uint32_t hero) {
+    std::vector<CommandsReadyPower> out;
+    std::string setName;
+    const std::map<int, std::string>* set = SetOf(hero, setName);
+    if (!set) return out;
+    for (const auto& kv : *set) {
+        const CommandButtonInfo* b = CommandButtonFind(kv.second);
+        if (!b || b->specialPower.empty() || b->Has("NONPRESSABLE")) continue;
+        if (ScannerPowerReadyIn(hero, b->specialPower) != 0) continue;  // recharging, paused or not this object's
+        Item it;
+        it.button = kv.second;
+        it.info = b;
+        it.label = CommandButtonLabel(kv.second, *b, it.hotkey);
+        AutoAim a = AutoAimFor(it);
+        CommandsReadyPower p;
+        p.hero = hero;
+        p.button = kv.second;
+        p.label = it.label;
+        p.helps = (a.kinds & kTargetAlly) != 0;
+        p.heals = p.helps && (a.ai.find("HEAL") != std::string::npos ||
+                              [&] { std::string up = kv.second; for (auto& c : up) c = (char)toupper((unsigned char)c);
+                                    return up.find("HEAL") != std::string::npos || up.find("ATHELAS") != std::string::npos ||
+                                           up.find("KINGSFOIL") != std::string::npos; }());
+        p.aimed = NeedsTarget(*b);
+        out.push_back(p);
+    }
+    return out;
+}
+
+bool CommandsCastReady(uint32_t hero, const std::string& button) {
+    std::vector<uint32_t> before = ScannerSelection();
+    if (!(before.size() == 1 && before[0] == hero)) {
+        SelectObjectsDirect({hero});
+        for (int i = 0; i < 20; ++i) {
+            Sleep(50);
+            std::vector<uint32_t> now = ScannerSelection();
+            if (now.size() == 1 && now[0] == hero) break;
+        }
+        Sleep(150);  // the panel follows the selection on a game frame
+        ScannerSelectionHeard();
+    }
+    std::vector<uint32_t> now = ScannerSelection();
+    if (!(now.size() == 1 && now[0] == hero)) {
+        LogLine(L"mission: cast " + Widen(button.c_str()) + L": the hero could not be selected alone");
+        return false;
+    }
+    if (!Build(0)) return false;
+    int found = -1;
+    for (size_t i = 0; i < g_items.size(); ++i)
+        if (_stricmp(g_items[i].button.c_str(), button.c_str()) == 0) found = (int)i;
+    if (found < 0) {
+        LogLine(L"mission: cast " + Widen(button.c_str()) + L": not on the hero's panel");
+        return false;
+    }
+    g_index = found;
+    LogLine(L"mission: cast " + Widen(button.c_str()) + L" by " + ScannerNameOf(hero));
+    Activate(true);
+    // The selection the player had, back (the cast is given to the hero already).
+    if (!before.empty() && !(before.size() == 1 && before[0] == hero)) {
+        Sleep(200);
+        SelectObjectsDirect(before);
+        ScannerSelectionHeard();
+    }
+    return true;
+}
