@@ -16,3 +16,6 @@ void CombatInstallHook();
 // names) and every object id's name, for naming attackers.
 void CombatWatch(const std::vector<std::pair<uint32_t, std::wstring>>& heroes, std::map<uint32_t, std::wstring>&& names);
 void CombatTick();  // often; works every 300 ms
+// A new game or the end of a battle: the heroes watched belong to the old map, their objects are freed
+// ("Погиб: Burôdapân, Gimli" at the load of a War of the Ring battle, log 2026-12-02 01:53:47). Silent.
+void CombatForget();

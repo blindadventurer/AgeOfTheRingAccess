@@ -137,6 +137,11 @@ int g_phase = -1, g_turn = -1;
 // checklist, nothing goes on until each is fought), 3.. retreats, income.
 constexpr int kPhaseOrders = 0, kPhaseBattles = 2;
 std::vector<std::wstring> g_battles;  // region names
+// Battles left for in real time this turn: the game keeps them in its pending list after the fight until the
+// phase ends, and the assistant asked "Битва в Edoras. Как сражаться?" again on the return (log 2026-12-02
+// 02:14:49). Keyed by the turn they were fought in.
+std::set<std::wstring> g_fought;
+int g_foughtTurn = -1;
 // Sending an army: the army and the regions it can go to.
 uint32_t g_moving = 0;
 std::vector<int> g_goals;
@@ -779,11 +784,22 @@ void QueueUnit() {
     else g_choice = kNoChoice;
 }
 
+// Regions the player built in this turn. The game takes one building per region a turn: the second plot of
+// Old Brown Lands was refused twice with 2115 in the treasury (Farm, then Mustering Field, log 2026-12-02
+// 01:47:58, 01:48:08) and the same plot took a Farm next turn (02:16:57). Rule read from the log, not the code.
+std::set<uint32_t> g_builtIn;
+int g_builtTurn = -1;
+bool BuiltThisTurn(uint32_t region) {
+    if (g_builtTurn != g_turn) { g_builtIn.clear(); g_builtTurn = g_turn; }
+    return g_builtIn.count(region) != 0;
+}
+
 void Build() {
     const Region* r = ChoiceRegion();
     if (!r || g_plot >= (int)r->plots.size()) return;
     const Building b = g_buildings[g_rows[g_row]];
     int plotId = r->plots[g_plot].id, index = r->index;
+    uint32_t rid = r->r;  // r points into g_regions, which Refresh below rebuilds
     HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     bool ok = false;
     SendBuild(index, plotId, b.id, done, &ok);
@@ -796,7 +812,12 @@ void Build() {
         for (const Plot& p : now->plots) built |= p.id == plotId && p.building;
     LogLine(L"wotr: build " + Widen(b.name.c_str()) + (built ? L" stands on the plot" : L": nothing on the plot"));
     g_choice = kNoChoice;
-    Speak(ran && ok && built ? L"Строится: " + b.display : L"Игра не приняла постройку: " + b.display + L". Не хватает денег, или здесь это нельзя.", true);
+    bool again = BuiltThisTurn(rid);
+    if (ran && ok && built) g_builtIn.insert(rid);
+    Speak(ran && ok && built ? L"Строится: " + b.display
+          : again          ? L"Игра не приняла постройку: " + b.display + L". В этом регионе уже строили в этот ход, следующая стройка - на следующем ходу."
+                           : L"Игра не приняла постройку: " + b.display + L". Не хватает денег, или здесь это нельзя.",
+          true);
 }
 
 void AttackWith(const Army& a, const Region& to) {
@@ -941,7 +962,25 @@ void SendBattle(const Region& r, int method) {
     uint32_t battle = BattleOf(r);
     g_choice = kNoChoice;
     if (!battle) { Speak(L"Битва не найдена в памяти игры", true); return; }
+    // Real time goes straight to the game: through the window it loaded only after 15-55 s and stray presses
+    // (log 2026-12-02 01:51:33 and 02:18:33: RealTime pressed 230 ms after the window showed, the window
+    // stayed, the player read it and pressed "Конец хода"), while method 3 sent directly left the map within
+    // 2 s (PROVEN 2026-11-28 22:57:39 and 23:21:57 in a clean run). The earlier frozen battle came after core
+    // reloads in that game. The window stays the fallback.
+    if (method == 3) {
+        HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        bool ok = false;
+        SendBattleMethod(3, (int)U32(battle + 0x30), done, &ok);
+        bool ran = done && WaitForSingleObject(done, 1000) == WAIT_OBJECT_0;
+        if (done) CloseHandle(done);
+        LogLine(std::wstring(L"wotr: real time sent directly") + (ran && ok ? L"" : L", NOT taken"));
+        if (ran && ok) {
+            Speak(L"Бой вручную: " + r.name + L". Битва загружается.", true);
+            return;
+        }
+    }
     if (OpenPrompt(r, battle)) {
+        Sleep(700);  // the window still slides in when its buttons first show (a press at 230 ms did nothing)
         if (PressPrompt(method)) {
             Speak(std::wstring(MethodWords(method)) + L": " + r.name + L". Дальше окна игры читаются меню.", true);
             return;
@@ -1008,6 +1047,18 @@ void WatchBattles() {
             if (!t.empty() && t.back() == L'.') t.pop_back();
             now.push_back(t);
         }
+    }
+    if (g_foughtTurn == g_turn && !g_fought.empty()) {
+        std::vector<std::wstring> left;
+        for (const std::wstring& t : now) {
+            if (!g_fought.count(t)) { left.push_back(t); continue; }
+            static std::wstring said;
+            if (said != t + std::to_wstring(g_turn)) {
+                said = t + std::to_wstring(g_turn);
+                LogLine(L"wotr: battle in " + t + L" still listed after the fight, left out");
+            }
+        }
+        now.swap(left);
     }
     bool fresh = false;
     for (const std::wstring& t : now)
@@ -1714,7 +1765,7 @@ void Advise() {
         int money = Treasury(g_local);
         std::vector<const Region*> build;
         for (const Region& r : g_regions) {
-            if (r.owner != g_local) continue;
+            if (r.owner != g_local || BuiltThisTurn(r.r)) continue;
             for (const Plot& p : r.plots)
                 if (!p.building) { build.push_back(&r); break; }
         }
@@ -1761,6 +1812,12 @@ void Advise() {
         }
     }
     // Questions answered this turn go after the others (the end of the turn stays last).
+    // An award answered once is gone for the turn: the checklist line stays a while after the
+    // game took the answer, and the award asked again was answered "Союзнику" by the second press (log
+    // 2026-12-02 01:46:50-01:46:58: Old Brown Lands given to us, then to the ally).
+    g_questions.erase(std::remove_if(g_questions.begin(), g_questions.end(),
+                                     [](const Question& q) { return q.kind == kQAward && Decided(q); }),
+                      g_questions.end());
     std::stable_partition(g_questions.begin(), g_questions.end(), [](const Question& q) { return !Decided(q); });
     Question end;
     end.kind = kQEnd;
@@ -2340,6 +2397,12 @@ void Poll() {
         }
     } else if (!map && g_onMap) {
         LogLine(L"wotr: left the map");
+        // A battle phase left for the battle map: its pending battles are being fought now.
+        if (g_phase == kPhaseBattles && !g_battles.empty()) {
+            if (g_foughtTurn != g_turn) g_fought.clear();
+            g_foughtTurn = g_turn;
+            for (const std::wstring& b : g_battles) g_fought.insert(b);
+        }
         g_said = count > g_mapShell;  // a screen over the map; a battle or the menu starts anew
     }
     if (map && count > g_mapShell) dialog = true;
@@ -2370,10 +2433,14 @@ void WotrInit(const std::wstring& modFolder) {
         std::ifstream u(modFolder + L"\\data\\ini\\campaigns\\common\\livingworldbuildableunits.inc");
         std::string army, thing;
         int qty = 1;
+        // A template listed twice in one army is charged once: RohanArcherArmy holds two entries of
+        // RohanArcherNewHordeLWM (500 each), the mod said 1000 and the treasury fell by 500 (890 -> 390, log
+        // 2026-12-02 01:49:21). HYPOTHESIS for armies of two different templates (summed, as before).
+        std::set<std::string> seen;
         auto flush = [&] {
             if (army.empty() || thing.empty()) return;
             const ObjectInfo* o = ObjectsDbFind(thing);
-            if (o && o->buildCost >= 0) g_armyCost[army] += o->buildCost * (qty > 0 ? qty : 1);
+            if (o && o->buildCost >= 0 && seen.insert(army + "|" + thing).second) g_armyCost[army] += o->buildCost * (qty > 0 ? qty : 1);
             thing.clear();
             qty = 1;
         };

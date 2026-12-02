@@ -98,6 +98,15 @@ void CombatWatch(const std::vector<std::pair<uint32_t, std::wstring>>& heroes, s
     InterlockedExchange(&g_watchCount, n);
 }
 
+void CombatForget() {
+    std::lock_guard<std::mutex> l(g_lock);
+    g_alive.clear();
+    g_heroes.clear();
+    g_names.clear();
+    g_fights.clear();
+    InterlockedExchange(&g_watchCount, 0);
+}
+
 void CombatTick() {
     static DWORD last = 0;
     DWORD now = GetTickCount();

@@ -147,6 +147,51 @@ bool Ptr(uint32_t v) { return v >= 0x10000 && v < 0x7FFF0000; }
 
 bool IsObject(uint32_t p) { return Ptr(p) && U32(p) == kObjectVtable; }
 
+std::vector<uint32_t> Selection();
+
+// Every object of the game. GameLogic keeps a two-way list: head +0xAC, tail +0xB0, object next +0x8C,
+// previous +0x90 (Object::removeFromList 0x68BC64, called by the destroy loop 0x62A2C9 with gl+0xAC, gl+0xB0;
+// Ghidra 2026-12-02). War of the Ring, second battle at Edoras (log 2026-12-02 02:19): the walk from the head
+// went through 14 dead objects and stopped, every list but the selected Peasants stayed empty for three
+// minutes, while the game ran the battle with the Citadel and the whole army. So when the walk from the head
+// stops on something that is not an object, or finds few, the list is walked back from the tail and both ways
+// from every selected object as well; the log says where the head walk stopped.
+std::vector<uint32_t> GameObjects() {
+    constexpr uint32_t kListTail = 0xB0, kObjPrev = 0x90;
+    std::vector<uint32_t> out;
+    uint32_t gl = U32(kTheGameLogic);
+    if (!Ptr(gl)) return out;
+    uint32_t p = U32(gl + kListHead);
+    for (; IsObject(p) && out.size() < 20000; p = U32(p + kObjNext)) out.push_back(p);
+    bool broken = p != 0 && out.size() < 20000;
+    if (!broken && out.size() >= 200) return out;
+    std::set<uint32_t> seen(out.begin(), out.end());
+    size_t head = out.size();
+    auto walk = [&](uint32_t q, uint32_t link) {
+        for (int n = 0; IsObject(q) && n < 20000 && out.size() < 30000; ++n, q = U32(q + link))
+            if (seen.insert(q).second) out.push_back(q);
+    };
+    walk(U32(gl + kListTail), kObjPrev);
+    size_t tail = out.size() - head;
+    for (uint32_t s : Selection()) {
+        walk(s, kObjNext);
+        walk(s, kObjPrev);
+    }
+    size_t sel = out.size() - head - tail;
+    // One log line per change of the picture, not per scan.
+    static std::wstring last;
+    wchar_t b[260];
+    swprintf_s(b, L"scanner: object list from the head %zu (stopped at %08X, first dword %08X), more from the tail %zu, "
+                  L"from the selection %zu",
+               head, p, Ptr(p) ? U32(p) : 0, tail, sel);
+    std::wstring key = std::to_wstring(head) + L"/" + std::to_wstring(tail) + L"/" + std::to_wstring(sel > 0);
+    if (key != last && (broken || tail || sel)) {
+        last = key;
+        LogLine(b);
+    }
+    return out;
+}
+
 float F32(uintptr_t a) {
     float v = 0;
     SafeRead(a, &v, 4);
@@ -827,10 +872,9 @@ Scan RunScan(bool steps = false) {
         scriptedSide[owner] = yes;
         return yes;
     };
-    uint32_t gl = U32(kTheGameLogic);
     std::vector<std::pair<uint32_t, const TemplateInfo*>> all;
     std::set<uint32_t> hordes;
-    for (uint32_t p = Ptr(gl) ? U32(gl + kListHead) : 0; IsObject(p) && s.walked < 20000; p = U32(p + kObjNext)) {
+    for (uint32_t p : GameObjects()) {
         ++s.walked;
         uint32_t tmpl = U32(p + kObjTemplate);
         if (!Ptr(tmpl)) continue;
@@ -1397,11 +1441,9 @@ void LogFilterDiagnostics() {
     }
     LogLine(line);
     // How the byte obj+0x458 is spread over selectable objects (alive units should read 0).
-    uint32_t gl = U32(kTheGameLogic);
     std::map<int, int> values;
     std::wstring samples;
-    int n = 0;
-    for (uint32_t p = Ptr(gl) ? U32(gl + kListHead) : 0; IsObject(p) && n < 20000; p = U32(p + kObjNext), ++n) {
+    for (uint32_t p : GameObjects()) {
         const TemplateInfo& ti = TemplateOf(U32(p + kObjTemplate));
         if (!ti.info || !ti.info->Has("SELECTABLE")) continue;
         uint8_t v = 0;
@@ -1910,7 +1952,15 @@ void AddCurrentSteps(Scan& s, const std::vector<Objective>& objectives) {
             live.name = tw;
             return &live;
         };
-        if (haveLive) {
+        // A step made by boat (its words say "лодк"): no walk reaches it from an island, so the walk check left it
+        // out, the shut bridge's lever came first and the assistant led nowhere (Pelargir after the lighthouse,
+        // Aragorn on Barad Ciryn, log 2026-12-02 01:36-01:39: "место высадки в городе" "left out, no path").
+        // The earliest such step of the objective is the step; the assistant offers to board the boat first.
+        if (!places.empty() && places[0]->name.find(L"лодк") != std::wstring::npos) {
+            place = places[0];
+            gate = nullptr;
+        }
+        if (!place && haveLive) {
             for (const Entry* p : places)
                 if (std::hypot(p->x - tx, p->y - ty) < 100.f) { place = p; fromLive = true; break; }
             // A live step that is none of the guide's places stands in only when the guide has no
@@ -2279,9 +2329,11 @@ uint32_t PendingPlace() {
     uint32_t ui = U32(kTheInGameUI);
     if (!Ptr(ui)) return 0;
     if (!g_templateVtable) {
-        uint32_t gl = U32(kTheGameLogic);
-        uint32_t first = Ptr(gl) ? U32(gl + kListHead) : 0;
-        if (!IsObject(first)) return 0;
+        // A live object's template: the dead ones left of the last battle may hold freed memory.
+        uint32_t first = 0;
+        for (uint32_t p : GameObjects())
+            if (!Dead(p)) { first = p; break; }
+        if (!first) return 0;
         g_templateVtable = U32(U32(first + kObjTemplate));
     }
     uint32_t v = U32(ui + kUiPendingPlace);
@@ -3833,7 +3885,11 @@ void RouteStart() {
                 noPath.on = true;
             }
         }
-        route.push_back({x, y, p->name});
+        // A "сейчас" entry is named "<objective>. Сейчас: <step>": the walk names the step only (it said "Иду к:
+        // Open the Main Gate to the city. Сейчас: сначала: ...", log 2026-12-02 01:35:58).
+        std::wstring pointName = p->name;
+        if (size_t at = pointName.find(L". Сейчас: "); at != std::wstring::npos) pointName = pointName.substr(at + 10);
+        route.push_back({x, y, pointName});
     }
     if (noPath.on && !laterWords.empty()) {
         // The way opens only after another part of the story: no walk into the wall.
@@ -4652,6 +4708,7 @@ void ScannerTick() {
             g_scriptTableRead = false;
             g_targetKey.clear();
             HintsForget();
+            CombatForget();
         }
         if (battle) {
             g_gameSeen = true;
@@ -4864,7 +4921,7 @@ uint32_t ScannerOwnObjectNamed(const char* part) {
     uint32_t local = LocalPlayer(), gl = U32(kTheGameLogic);
     std::string want = UpperA(part);
     int steps = 0;
-    for (uint32_t p = Ptr(gl) ? U32(gl + kListHead) : 0; IsObject(p) && steps < 20000; p = U32(p + kObjNext), ++steps) {
+    for (uint32_t p : GameObjects()) {
         uint32_t t = U32(p + kObjTemplate);
         if (!Ptr(t) || OwnerOf(p) != local) continue;
         if (UpperA(TemplateOf(t).name).find(want) != std::string::npos) return p;
@@ -4877,7 +4934,7 @@ std::vector<uint32_t> ScannerOwnObjectsNamed(const char* part) {
     uint32_t local = LocalPlayer(), gl = U32(kTheGameLogic);
     std::string want = UpperA(part);
     int steps = 0;
-    for (uint32_t p = Ptr(gl) ? U32(gl + kListHead) : 0; IsObject(p) && steps < 20000; p = U32(p + kObjNext), ++steps) {
+    for (uint32_t p : GameObjects()) {
         uint32_t t = U32(p + kObjTemplate);
         if (!Ptr(t) || OwnerOf(p) != local) continue;
         if (UpperA(TemplateOf(t).name).find(want) != std::string::npos) out.push_back(p);
@@ -5083,7 +5140,7 @@ void ScannerForEachOwnObject(const std::function<void(uint32_t)>& fn) {
     uint32_t local = LocalPlayer(), gl = U32(kTheGameLogic);
     if (!local || !Ptr(gl)) return;
     int n = 0;
-    for (uint32_t p = U32(gl + kListHead); IsObject(p) && n < 20000; p = U32(p + kObjNext), ++n)
+    for (uint32_t p : GameObjects())
         if (OwnerOf(p) == local) fn(p);
 }
 
@@ -5091,7 +5148,7 @@ void ScannerForEachObject(const std::function<void(uint32_t)>& fn) {
     uint32_t gl = U32(kTheGameLogic);
     if (!Ptr(gl)) return;
     int n = 0;
-    for (uint32_t p = U32(gl + kListHead); IsObject(p) && n < 20000; p = U32(p + kObjNext), ++n) fn(p);
+    for (uint32_t p : GameObjects()) fn(p);
 }
 
 // What the player can read in "чужие", buildings left out: a mission's base can be its story.
@@ -5441,7 +5498,7 @@ namespace {
 
 enum MQKind { kMQStep, kMQEnemies, kMQFlag, kMQPickup, kMQSelect, kMQWounded, kMQBase, kMQPower };
 enum MOKind { kMOWalk, kMOWalkFight, kMOOrder, kMOOrderFight, kMOCamera, kMOExplain, kMOSmart, kMOAttack, kMOCapture, kMOMove, kMOSelectAll,
-              kMOCast, kMORetreat, kMOSelectOne, kMOSkip };
+              kMOCast, kMORetreat, kMOSelectOne, kMOBoard, kMOSkip };
 struct MOption {
     MOKind kind = kMOSkip;
     std::wstring words;
@@ -5454,6 +5511,7 @@ struct MQuestion {
     std::string objective;
     float x = 0, y = 0, z = 0;
     bool placed = false;
+    bool boat = false;      // a step made by boat (its words say "лодк"): boarding comes first
     uint32_t flag = 0;      // a step whose place is a capture flag (within 30 m): its flag
     float fx = 0, fy = 0, fz = 0;
     // A wounded hero (goal 5, 2026-11-30): a safe spot by the player's own units, and a ready heal.
@@ -5581,6 +5639,7 @@ void MissionAdvise() {
         q.objective = e->objective;
         q.x = e->x, q.y = e->y, q.z = e->z;
         q.placed = e->placed;
+        q.boat = e->placed && e->name.find(L"лодк") != std::wstring::npos;
         q.text = e->name + (e->placed ? L", " + WhereWords(e->x, e->y) : std::wstring(L", места на карте нет"));
         if (e->placed)
             for (const Entry& f : s.entries)
@@ -5674,7 +5733,11 @@ void MissionAdvise() {
 }
 
 // The scanner onto a "сейчас" step, so that its own walk and order work on it.
-bool FocusStep(uint32_t id) {
+// The step a question named. Its id changes while the objective stays: a guide place becomes the tracer's
+// point (or back) as the game's path checks come in, and the answer said "Шаг уже сменился" for the very
+// step just heard (Pelargir, log 2026-12-02 01:20:41 and 01:28:41). So the same objective's step, else a
+// "сейчас" entry within 30 m of the question's point, counts too.
+bool FocusStep(uint32_t id, const std::string& objective = std::string(), float x = 0, float y = 0, bool placed = false) {
     bool resorted = false;
     Scan s = Refresh(false, resorted);
     g_category = kTargets;
@@ -5683,7 +5746,18 @@ bool FocusStep(uint32_t id) {
     std::vector<uint32_t>& order = CurrentOrder();
     for (size_t i = 0; i < order.size(); ++i)
         if (order[i] == id) { g_index = (int)i; return true; }
-    return false;
+    int byObjective = -1, byPlace = -1;
+    for (size_t i = 0; i < order.size(); ++i)
+        for (const Entry& e : s.entries) {
+            if (e.id != order[i] || e.group != "#C" || e.blocked) continue;
+            if (byObjective < 0 && !objective.empty() && e.objective == objective && e.placed) byObjective = (int)i;
+            if (byPlace < 0 && placed && e.placed && std::hypot(e.x - x, e.y - y) < 300.f) byPlace = (int)i;
+        }
+    int pick = byObjective >= 0 ? byObjective : byPlace;
+    if (pick < 0) return false;
+    LogLine(L"mission: step id changed, taken by " + std::wstring(byObjective >= 0 ? L"its objective" : L"its place"));
+    g_index = pick;
+    return true;
 }
 
 void MissionOpen() {
@@ -5696,6 +5770,19 @@ void MissionOpen() {
         case kMQSelect: add(kMOSelectAll, L"Выделить всё войско"); break;
         case kMQStep:
             if (q.flag) add(kMOCapture, L"Захватить флаг. Советую");
+            // A boat step while the boat itself is not selected: the hero boards first (the guide's "hide" object).
+            if (q.boat) {
+                Scan bs = RunScan();
+                std::vector<uint32_t> sel = Selection();
+                const Entry* boat = nullptr;
+                for (const Entry& e : bs.entries)
+                    if (e.hide && e.addr && (!boat || Dist(e) < Dist(*boat))) boat = &e;
+                bool boatSelected = boat && std::find(sel.begin(), sel.end(), boat->addr) != sel.end();
+                if (boat && !boatSelected && !sel.empty()) {
+                    add(kMOBoard, L"Посадить выделенного героя в лодку, " + WhereWords(boat->x, boat->y) + L". Советую");
+                    g_mo.back().arg = (int)boat->addr;
+                }
+            }
             if (q.placed) {
                 add(kMOWalkFight, q.flag ? std::wstring(L"Вести туда по маршруту, с боем по пути") : L"Вести туда по маршруту, с боем по пути. Советую");
                 add(kMOOrderFight, L"Прямо туда, с боем по пути");
@@ -5760,7 +5847,7 @@ void MissionAnswer() {
                 Speak(FightMove(q.x, q.y, q.z) ? std::wstring(L"Идут к предмету с боем") : L"Приказ не прошёл", true);
                 return;
             }
-            if (FocusStep(q.id)) {
+            if (FocusStep(q.id, q.objective, q.x, q.y, q.placed)) {
                 RouteStart();
                 g_routeFight = o.kind == kMOWalkFight;  // the first leg went as a move: the next ones fight
                 if (g_routeFight && !g_route.empty() && g_routeLeg < g_route.size()) {
@@ -5774,12 +5861,17 @@ void MissionAnswer() {
             Speak(FightMove(q.x, q.y, q.z) ? std::wstring(L"Идут туда с боем по пути") : L"Приказ не прошёл", true);
             return;
         case kMOOrder:
-            if (FocusStep(q.id)) CameraOrOrder(true);
+            if (FocusStep(q.id, q.objective, q.x, q.y, q.placed)) CameraOrOrder(true);
             else Speak(L"Шаг уже сменился", true);
             return;
         case kMOCamera:
             ScannerCameraToFree(q.x, q.y);
             Speak(L"Камера там", true);
+            return;
+        case kMOBoard:
+            Speak(EnterObject((uint32_t)o.arg) ? std::wstring(L"Садится в лодку. Потом выделите лодку и снова выберите этот шаг: лодка поплывёт туда.")
+                                               : L"Приказ не прошёл",
+                  true);
             return;
         case kMOExplain: {
             std::wstring t = q.objective.empty() ? std::wstring() : ObjTraceExplain(q.objective);

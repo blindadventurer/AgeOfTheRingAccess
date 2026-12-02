@@ -117,22 +117,21 @@ bool NearOwn(Force& f) {
     f.checked = now;
     uint32_t local = Field(Field(kThePlayerList) + 0x10);
     std::vector<std::pair<float, float>> own, them;
-    uint32_t gl = Field(kTheGameLogic);
-    int steps = 0;
-    for (uint32_t p = gl ? Field(gl + 0xAC) : 0; p && Field(p) == kObjectVtable && steps < 20000; p = Field(p + 0x8C), ++steps) {
+    // The scanner's walk: it also mends a list the head walk cannot finish (War of the Ring, 2026-12-02).
+    ScannerForEachObject([&](uint32_t p) {
         uint8_t status = 0;
-        if (SafeRead(p + 0x458, &status, 1) && (status & 1)) continue;
+        if (SafeRead(p + 0x458, &status, 1) && (status & 1)) return;
         float x = 0, y = 0;
         SafeRead(p + 0x14, &x, 4);
         SafeRead(p + 0x24, &y, 4);
         uint32_t team = Field(p + 0x31C), proto = team ? Field(team + 0x30) : 0;
         if (local && proto && Field(proto + 8) == local) own.push_back({x, y});
         uint32_t t = Field(p + 4);
-        if (!t) continue;
+        if (!t) return;
         auto n = g_tmplNames.find(t);
         if (n == g_tmplNames.end()) n = g_tmplNames.emplace(t, Upper(game::ReadAsciiString(Field(t + 0x64)))).first;
         if (n->second == f.tmpl) them.push_back({x, y});
-    }
+    });
     bool close = false;
     for (const auto& a : them)
         for (const auto& b : own)
