@@ -20,7 +20,8 @@ import os
 import re
 import sys
 
-DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data')
+# AUDIT_DATA=<folder>: another copy of the data (goal 4 of 2026-12-03 compares with commit 2edfe0a).
+DATA = os.environ.get('AUDIT_DATA') or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data')
 
 
 def load(path):

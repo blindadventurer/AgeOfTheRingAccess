@@ -1663,8 +1663,14 @@ bool AnyCurrentStep(const Scan& s) {
 // Audit 2026-11-27: with nothing selected every place read as reachable, so "сейчас" named another
 // step than it did a moment later with the hero selected.
 uint32_t PathUnit(const Scan& s) {
+    // A selected building never walks: the winch rescue selects Osgiliath's winch for a moment, and a step
+    // read then said "Пока недоступно: путь закрыт" (Saved Game 21 after a fresh start, 2026-12-03 13:48:21:
+    // "path: near 1 places from <winch> -> (4424,348)0"). Buildings and levers are left out.
+    std::set<uint32_t> fixed;
+    for (const Entry& e : s.entries)
+        if (e.addr && e.kind == kBuildings) fixed.insert(e.addr);
     for (uint32_t o : Selection())
-        if (Ptr(U32(o + 0x260))) return o;
+        if (!fixed.count(o) && Ptr(U32(o + 0x260))) return o;
     uint32_t any = 0;
     for (const Entry& e : s.entries) {
         if (!e.addr || e.category != kMine || e.kind == kBuildings || !Ptr(U32(e.addr + 0x260))) continue;
@@ -6170,7 +6176,15 @@ std::wstring MissionReport() {
                    q.boat ? L" boat" : L"", q.flag ? L" flag" : L"");
         out += b;
         if (!q.objective.empty()) out += L" [" + Widen(q.objective.c_str()) + L"]";
-        if (q.kind == kMQStep && q.placed && !sel.empty()) out += L" path " + std::to_wstring(PathExists(sel[0], q.x, q.y, q.z));
+        if (q.kind == kMQStep && q.placed && !sel.empty()) {
+            out += L" path " + std::to_wstring(PathExists(sel[0], q.x, q.y, q.z));
+            // "near": the check the assistant itself uses (PathNear: the nearest free cell around the place).
+            // The exact point can lie on an obstacle cell (Grey Company "Annuminas, Tower, Inner" 1490, 683:
+            // path 0, near 1, live 2026-12-03 13:39), so only "near 0" means no walk gets there.
+            float ux, uy, uz;
+            ReadPosition(sel[0], ux, uy, uz);
+            out += L" near " + std::to_wstring(PathNear(sel[0], q.x, q.y, uz));
+        }
         out += L"\n  " + q.text + L"\n";
         MissionOptions(q);
         for (size_t k = 0; k < g_mo.size(); ++k) out += L"  A" + std::to_wstring(k + 1) + L": " + g_mo[k].words + L"\n";

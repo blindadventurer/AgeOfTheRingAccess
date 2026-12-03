@@ -71,6 +71,12 @@ def main():
     name = sys.argv[1]
     ask('quiet on')
     screen, rows = items()
+    # Right after the game starts the menu reads empty for a while (intro, 2026-12-03 13:04: Escape went
+    # to the main menu and the pause menu's Load was not found): wait for items, up to 60 s.
+    t0 = time.time()
+    while not rows and time.time() - t0 < 60 and not ask('map').strip():
+        time.sleep(3)
+        screen, rows = items()
     print(f'screen now: {screen} ({len(rows)} items)')
     if not rows or 'SaveLoad' not in screen:
         labels = [l for _, l in rows]
@@ -78,9 +84,22 @@ def main():
             click_where(lambda l: l.upper() == 'SOLO PLAY', 'SOLO PLAY')
             click_where(lambda l: l.upper() == 'LOAD GAME', 'LOAD GAME')
         else:
-            print('escape:', ask('gamekey esc').strip())
-            time.sleep(2.5)
-            if not click_where(lambda l: l.upper() in ('LOAD', 'LOAD GAME'), 'Load in the pause menu'):
+            # A mission's opening cinematic takes the first Escapes (Osgiliath's autosave, 2026-12-03 13:08:
+            # "MainMenu.apt: []" after one): Escape again until the pause menu shows its Load, 6 tries.
+            found = False
+            for _ in range(6):
+                # After a fresh start the main menu can come later than the wait above (restart 13:35:52):
+                # then the main menu's way.
+                if any(l.upper() == 'SOLO PLAY' for _, l in items()[1]):
+                    click_where(lambda l: l.upper() == 'SOLO PLAY', 'SOLO PLAY')
+                    found = click_where(lambda l: l.upper() == 'LOAD GAME', 'LOAD GAME')
+                    break
+                print('escape:', ask('gamekey esc').strip())
+                time.sleep(3)
+                if click_where(lambda l: l.upper() in ('LOAD', 'LOAD GAME'), 'Load in the pause menu', tries=2):
+                    found = True
+                    break
+            if not found:
                 return 1
     # The save list: the row holding the name ("Campaign Pelargir, Saved Game 27, 1:34, 02.12.2026").
     if not click_where(lambda l: re.search(r'(^|, )' + re.escape(name) + r'(,|$)', l) is not None, name, wait=1.5):
