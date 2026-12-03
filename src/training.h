@@ -1,4 +1,6 @@
 #pragma once
+#include <cstdint>
+#include <vector>
 
 // Training menu for learning the game, single player only. In battle Ctrl+Shift+F9 opens and
 // closes it; PageDown / PageUp move, Home repeats, End carries the item out: money, command
@@ -7,3 +9,6 @@
 // changing the game would break the match for the others.
 bool TrainingActive();
 void TrainingKeys(bool gameFocused);  // every loop pass
+int TrainingKillObjects(const std::vector<uint32_t>& objs);  // accel.cpp: Indestructible off, Object::kill
+void TrainingSetImmortal(bool on);
+bool TrainingImmortal();

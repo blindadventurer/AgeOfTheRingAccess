@@ -4,6 +4,12 @@
     python tools/dev.py key ctrl+pagedown home
     python tools/dev.py said 20
 
+The accelerator of Claude's live runs (src/accel.cpp; "help" lists them from the running mod):
+    python tools/dev.py kill visible | near <metres> | selected-target | obj <hex> | name <part>  [force] [dry]
+    python tools/dev.py immortal on|off
+    python tools/dev.py teleport <hex object> | <x> <y> [z]
+    python tools/dev.py speed [multiplier]     (x2 is the ceiling on this machine: the render stays near 60 fps)
+
 One command per run; the answer is printed as the mod sent it (UTF-8).
 """
 import socket

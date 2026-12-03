@@ -1973,7 +1973,7 @@ void AddCurrentSteps(Scan& s, const std::vector<Objective>& objectives) {
         }
         // A shut way before a later place of the story does not go before an earlier place in reach: Eaves of
         // Fangorn's Objective02 named "сначала: дойти до места Captors Camp Outside" while its first place, at
-        // the start, could be walked to (toolsudit_assist.py "gatefirst", 2026-12-03). The earliest place
+        // the start, could be walked to (tools\audit_assist.py "gatefirst", 2026-12-03). The earliest place
         // in reach is the step then; the opening comes when the story gets there.
         if (gate && cutFirst < 0x100)
             for (const Entry* p : places)
@@ -5236,6 +5236,51 @@ std::vector<uint32_t> ScannerVisibleEnemies() {
             if (hordes.count(U32(p + g_containOffset))) out.push_back(p);
         });
     return out;
+}
+
+// The accelerator's candidates (accel.cpp, dev commands only): every object of "чужие", allies and neutral with a place, under the
+// shroud too, with the soldiers of their hordes (each with its horde's team), and the game's relationship of
+// the local player to its team (Player_GetRelationshipToTeam 0x6ADBEB: 0 enemies, 1 neutral, 2 allies).
+std::vector<ScannerFoe> ScannerFoes() {
+    Scan s = RunScan();
+    std::vector<ScannerFoe> out;
+    std::map<uint32_t, size_t> hordes;
+    for (const Entry& e : s.entries) {
+        if ((e.category != kOthers && e.category != kAllies && e.category != kNeutral) || !e.addr) continue;
+        ScannerFoe f;
+        f.addr = e.addr, f.x = e.x, f.y = e.y, f.hidden = e.hidden, f.building = e.kind == kBuildings, f.other = e.category == kOthers;
+        f.tmpl = UpperA(ScannerTemplateName(e.addr)), f.name = e.name;
+        f.team = U32(e.addr + kObjTeam);
+        if (e.soldiers > 0) hordes[e.addr] = out.size();
+        out.push_back(f);
+    }
+    if (g_containOffset >= 0 && !hordes.empty()) {
+        std::vector<ScannerFoe> soldiers;
+        ScannerForEachObject([&](uint32_t p) {
+            auto it = hordes.find(U32(p + g_containOffset));
+            if (it == hordes.end()) return;
+            ScannerFoe f = out[it->second];
+            f.addr = p, f.horde = it->first;
+            ReadPosition(p, f.x, f.y, f.z);
+            soldiers.push_back(f);
+        });
+        out.insert(out.end(), soldiers.begin(), soldiers.end());
+    }
+    std::vector<uint32_t> teams;
+    for (const ScannerFoe& f : out)
+        if (Ptr(f.team) && std::find(teams.begin(), teams.end(), f.team) == teams.end()) teams.push_back(f.team);
+    std::vector<int> rel = s.local && !teams.empty() ? RelationsToTeams(s.local, teams) : std::vector<int>();
+    for (ScannerFoe& f : out)
+        for (size_t i = 0; i < teams.size() && i < rel.size(); ++i)
+            if (teams[i] == f.team) f.relation = rel[i];
+    return out;
+}
+
+// The object the scanner's cursor stands on now (no re-sort, nothing spoken).
+uint32_t ScannerCurrentObject() {
+    Scan s = RunScan();
+    const Entry* e = CurrentEntry(s);
+    return e ? e->addr : 0;
 }
 
 int ScannerHordeOf(uint32_t obj) {

@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <string>
 #include <cstdio>
+#include "accel.h"
 #include "commands.h"
 #include "game.h"
 #include "gamethread.h"
@@ -96,6 +97,7 @@ static DWORD WINAPI Worker(LPVOID) {
     SpellsLoad(modFolder);
     MenuInit(wnd);
     ScannerInit(wnd, g_modDir);
+    AccelInit(g_modDir);
     WotrDataInit(g_modDir);
     WavesInit(g_modDir);
     HintsInit(g_modDir);

@@ -38,6 +38,7 @@ $files = @(
     @{ From = "$root\data\gates.txt";               To = "$data\gates.txt" },
     @{ From = "$root\data\objscripts.txt";          To = "$data\objscripts.txt" },
     @{ From = "$root\data\naval.txt";              To = "$data\naval.txt" },
+    @{ From = "$root\data\protect.txt";            To = "$data\protect.txt" },
     @{ From = "$root\lib\prism\third-party\prism\mpl-2.0.txt"; To = "$data\third-party\prism\mpl-2.0.txt" },
     @{ From = "$root\lib\prism\third-party\prism\NOTICE";      To = "$data\third-party\prism\NOTICE" },
     # last: its new write time starts the hot reload, after the data it reads is in place

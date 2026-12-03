@@ -249,6 +249,28 @@ void ToggleImmortal() {
 
 bool TrainingActive() { return g_open; }
 
+// The accelerator (accel.cpp): the same kill as "Убить видимых врагов" (Indestructible off, then Object::kill
+// 8, 0 as NAMED_KILL), on the game thread. Returns how many were killed.
+int TrainingKillObjects(const std::vector<uint32_t>& objs) {
+    auto done = std::make_shared<int>(0);
+    RunOnGameThreadAndWait([objs, done] {
+        for (uint32_t o : objs) {
+            uint32_t body = U32(o + kObjBody), vt = Ptr(body) ? U32(body) : 0;
+            uint32_t fn = Ptr(vt) ? U32(vt + kBodySetIndestructible) : 0;
+            if (Ptr(fn)) GuardedBody(body, fn, false);
+            *done += GuardedKill(o);
+        }
+    });
+    return *done;
+}
+
+// The training menu's immortality of own units, kept up each second by TrainingKeys while in battle.
+void TrainingSetImmortal(bool on) {
+    g_immortal = on;
+    RunOnGameThreadAndWait([on] { ApplyImmortal(on); });
+}
+bool TrainingImmortal() { return g_immortal; }
+
 void TrainingKeys(bool gameFocused) {
     WavesTick();
     DWORD now = GetTickCount();

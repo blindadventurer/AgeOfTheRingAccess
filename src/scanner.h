@@ -94,7 +94,17 @@ uint32_t ScannerLocalPlayer();
 uintptr_t ScannerPlayerList();
 void ScannerForEachOwnObject(const std::function<void(uint32_t)>& fn);
 void ScannerForEachObject(const std::function<void(uint32_t)>& fn);
-std::vector<uint32_t> ScannerVisibleEnemies();  // units of "чужие", with the soldiers of their hordes
+std::vector<uint32_t> ScannerVisibleEnemies();
+struct ScannerFoe {
+    uint32_t addr = 0, team = 0, horde = 0;  // horde: the horde a soldier belongs to
+    float x = 0, y = 0, z = 0;
+    bool hidden = false, building = false, other = false;  // other: in "чужие" (else allies or neutral)
+    int relation = -1;  // the game's: 0 enemies, 1 neutral, 2 allies; -1 not read
+    std::string tmpl;   // upper case
+    std::wstring name;
+};
+std::vector<ScannerFoe> ScannerFoes();  // "чужие" with the game's relationship to each (accel.cpp)
+uint32_t ScannerCurrentObject();        // the scanner cursor's object, 0 when none  // units of "чужие", with the soldiers of their hordes
 int ScannerHordeOf(uint32_t obj);  // 1 a soldier of a horde, 0 not, -1 the field is not found yet
 // One scan for the tactics module: own objects (buildings too) and enemy units (other camp and
 // wild creatures, no buildings, nothing the story filter hides). seen: in the clear of the local
