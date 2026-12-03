@@ -146,7 +146,9 @@ def objects(raw, pos, names):
             r.pos = cend
 
 
-def triggers(raw, pos, names):
+def triggers(raw, pos, names, water_too=False):
+    """(name, id, points) of every trigger area; water_too: (name, id, points, is water, is river) of
+    the PolygonTriggers only (the water areas: their points' z is the water's height)."""
     for name, ver, start, end, _ in walk(raw, pos, names):
         if name == 'TriggerAreas':
             # BFME2 v1 (Council of Elrond, read 2026-11-01): u32 count; each: astr name,
@@ -162,7 +164,8 @@ def triggers(raw, pos, names):
                     return
                 pts = [(r.f32(), r.f32(), 0) for _ in range(npts)]
                 r.u32()
-                yield tname, tid, pts
+                if not water_too:
+                    yield tname, tid, pts
             continue
         if name != 'PolygonTriggers':
             continue
@@ -181,7 +184,52 @@ def triggers(raw, pos, names):
             if npts > 10000:
                 return
             pts = [(r.i32(), r.i32(), r.i32()) for _ in range(npts)]
-            yield tname, tid, pts
+            yield (tname, tid, pts, water, river) if water_too else (tname, tid, pts)
+
+
+def water_areas(raw, pos, names):
+    """[(kind, name, [(x, y)], height)] of the map's water: StandingWaterAreas and RiverAreas (BFME2 v2, read
+    2026-12-03 from Pelargir's bytes, field order after OpenSAGE's readers). Standing: u32 id, astr name,
+    astr layer, f32 uv scroll, u8 additive, astr bump, astr sky, u32 n, n x (f32 x, f32 y), u32 water height,
+    astr fx shader, astr depth texture. River: u32 id, astr name, astr layer, f32 uv scroll, u8 additive,
+    astr x4 textures, u32 colour, f32 alpha, u32 water height, astr (empty), u32 n, n x two points (the left
+    and the right bank of one cross-section). Heights in world units, as the height map's / 16."""
+    out = []
+    for name, ver, start, end, _ in walk(raw, pos, names):
+        if name not in ('StandingWaterAreas', 'RiverAreas') or ver != 2:
+            continue
+        r = Reader(raw, start, end, names)
+        try:
+            for _ in range(r.u32()):
+                r.u32()
+                wname = r.astr()
+                r.astr()
+                r.f32()
+                r.u8()
+                if name == 'StandingWaterAreas':
+                    r.astr(), r.astr()
+                    n = r.u32()
+                    if n > 10000:
+                        break
+                    pts = [(r.f32(), r.f32()) for _ in range(n)]
+                    height = r.u32()
+                    r.astr(), r.astr()
+                else:
+                    for _ in range(4):
+                        r.astr()
+                    r.u32()
+                    r.f32()
+                    height = r.u32()
+                    r.astr()
+                    n = r.u32()
+                    if n > 10000:
+                        break
+                    pairs = [((r.f32(), r.f32()), (r.f32(), r.f32())) for _ in range(n)]
+                    pts = [a for a, _ in pairs] + [b for _, b in reversed(pairs)]
+                out.append(('standing' if name == 'StandingWaterAreas' else 'river', wname, pts, float(height)))
+        except Exception:  # noqa: BLE001  a version this reader does not know: what was read stays
+            pass
+    return out
 
 
 ID_SCRIPTLIST, ID_GROUP, ID_SCRIPT = 'ScriptList', 'ScriptGroup', 'Script'

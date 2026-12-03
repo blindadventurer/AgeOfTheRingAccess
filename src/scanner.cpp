@@ -1928,10 +1928,15 @@ void AddCurrentSteps(Scan& s, const std::vector<Objective>& objectives) {
         std::string tag = UpperA(o->tag);
         const Entry* gate = nullptr, *place = nullptr, *object = nullptr, *cut = nullptr;
         std::vector<const Entry*> places;
+        uint32_t cutFirst = 0x100;  // the story index of the earliest guide place behind a shut way
         for (const Entry& e : s.entries) {
             if (e.category != kTargets || e.group != tag || e.hidden) continue;
             if (e.gateStep) { if (!gate) gate = &e; continue; }
-            if (e.blocked) { if (!cut) cut = &e; continue; }
+            if (e.blocked) {
+                if (!cut) cut = &e;
+                if (!e.addr && !strcmp(e.nameSource, "guides.ini")) cutFirst = (std::min)(cutFirst, e.id & 0xFFu);
+                continue;
+            }
             if (!e.addr && !strcmp(e.nameSource, "guides.ini")) places.push_back(&e);
             else if (e.addr && (!object || Dist(e) < Dist(*object))) object = &e;
         }
@@ -1966,6 +1971,16 @@ void AddCurrentSteps(Scan& s, const std::vector<Objective>& objectives) {
             place = places[0];
             gate = nullptr;
         }
+        // A shut way before a later place of the story does not go before an earlier place in reach: Eaves of
+        // Fangorn's Objective02 named "сначала: дойти до места Captors Camp Outside" while its first place, at
+        // the start, could be walked to (toolsudit_assist.py "gatefirst", 2026-12-03). The earliest place
+        // in reach is the step then; the opening comes when the story gets there.
+        if (gate && cutFirst < 0x100)
+            for (const Entry* p : places)
+                if ((p->id & 0xFFu) < cutFirst && (HasLeadNear(p->x, p->y) || PlaceReachable(s, p->x, p->y) != 0)) {
+                    gate = nullptr;
+                    break;
+                }
         if (!place && haveLive) {
             for (const Entry* p : places)
                 if (std::hypot(p->x - tx, p->y - ty) < 100.f) { place = p; fromLive = true; break; }

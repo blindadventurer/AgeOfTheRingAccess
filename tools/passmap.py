@@ -143,7 +143,7 @@ class Grid:
     """The walkable cells of a map (cliffs, painted cells, blocking objects) for floods: used by
     make_gates.py to find which places a shut area cuts off. Same rules as main() below."""
 
-    def __init__(self, mpath, aotr, raw=None, pos=None, names=None):
+    def __init__(self, mpath, aotr, raw=None, pos=None, names=None, water=False):
         if raw is None:
             raw, pos, names = mapfile.load(mpath)
         w, h, border, heights = height_map(raw, pos, names)
@@ -186,6 +186,26 @@ class Grid:
                         hit = dx * dx + dy * dy <= maj * maj
                     if hit:
                         blk[gy * w + gx] = 1
+        # water=True (tools/audit_assist.py, 2026-12-03): a cell under a water area's surface is no ground for a
+        # walk (the river between Pelargir's lighthouse island and the city: the flood walked across it, so the
+        # dry run said "ok" where the game said no path). Off by default: make_gates.py and audit_nav.py
+        # keep the floods their records were made with.
+        self.water = bytearray(w * h)
+        if water:
+            from objective_places import inside
+            for _, _, pts, wh in mapfile.water_areas(raw, pos, names):
+                if len(pts) < 3:
+                    continue
+                xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                for gy in range(max(0, int(min(ys) / 10) + border), min(h - 1, int(max(ys) / 10) + border + 1)):
+                    for gx in range(max(0, int(min(xs) / 10) + border), min(w - 1, int(max(xs) / 10) + border + 1)):
+                        i = gy * w + gx
+                        if self.water[i]:
+                            continue
+                        ground = (heights[i] + heights[i + 1] + heights[i + w] + heights[i + w + 1]) / 64.0
+                        if ground < wh and inside((gx - border) * 10 + 5, (gy - border) * 10 + 5, pts):
+                            self.water[i] = 1
+                            blk[i] = 1
         self.blk = blk
 
     def cell(self, x, y):
