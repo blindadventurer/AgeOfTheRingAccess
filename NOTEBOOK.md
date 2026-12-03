@@ -443,7 +443,7 @@ PROVEN by test 2026-11-04 23:38-23:44 (log): map choice works ("told the list's 
 - Pelargir after the lighthouse (01:35-01:39): Objective04's first step "место высадки в городе" (4052 1979) is reached only by boat; the walk check from the island left it out ("left out, no path"), the shut bridge's lever (a gate step) became the step and the route said "Сначала дойти до места «Pelargir, Inner»". Fix: an objective whose earliest remaining guide step says "лодк" takes it as the step (gate ignored); the assistant's step question offers first "Посадить выделенного героя в лодку" (EnterObject on the guide's hide object) while the boat is not selected. The walk's point name drops "<objective>. Сейчас: ".
 - Checks: build without errors, audit_spoilers 0 left. Not checked live (game closed).
 
-## Пеларгир, прогон Claude 2026-12-03 14:40-15:18 (goal 5 of ЦЕЛИ.txt, stopped: the player plays it himself; core generation 6, build 15:20, deployed into the running game)
+## Пеларгир, прогон Claude 2026-12-03 14:40-15:18 (goal 5 of ЦЕЛИ.txt, stopped: the player plays it; core generation 6, build 15:20, deployed into the running game)
 - Claude played from Saved Game 27 (Aragorn at the lighthouse, Objective04 open) with the mission assistant's answers only (tools/assist_pick.py: F1, PageDown to the question, End, PageDown to the answer, End; then watches the selected unit). No accelerator used. Full log: research/live/pelargir-run-2026-12.txt.
 - What happened, PROVEN live:
   - boat: "Посадить Aragorn в лодку", then "Плыть на лодке туда, Aragorn на борту": sailed, the map's script put Aragorn ashore;
