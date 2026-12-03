@@ -14,6 +14,7 @@
 #include <vector>
 #include "gadgets.h"
 #include "game.h"
+#include "devserver.h"
 #include "gamethread.h"
 #include "log.h"
 #include "memory.h"
@@ -1116,7 +1117,42 @@ bool Pressed(int vk) {
 
 }  // namespace
 
-void MenuInit(HWND gameWindow) { g_wnd = gameWindow; }
+void MenuInit(HWND gameWindow) {
+    g_wnd = gameWindow;
+    // Dev server (goal 1 of ЦЕЛИ.txt, 2026-12-03): Claude loads saves alone, through the same items and
+    // clicks the player's Enter uses.
+    DevRegister("menu", L"the menu items of the screen now: index, label (the focused one marked)", [](const std::wstring&) {
+        std::wstring out = Widen(g_screenName.c_str()) + L"\n";
+        for (size_t i = 0; i < g_items.size(); ++i)
+            out += std::to_wstring(i) + (int(i) == g_focus ? L" * " : L"   ") + g_items[i].label + L"\n";
+        return out;
+    });
+    DevRegister("click", L"<index>: focuses that menu item and clicks it, as Enter does", [](const std::wstring& a) {
+        int i = _wtoi(a.c_str());
+        if (i < 0 || i >= (int)g_items.size()) return std::wstring(L"no item ") + a + L"\n";
+        g_focus = i;
+        std::wstring label = g_items[i].label;
+        Click();
+        return L"clicked " + label + L"\n";
+    });
+    // A real key into the game (Escape opens the pause menu over a battle): sent from inside the game's own
+    // process, so Windows lets it in though the game runs elevated (a normal process's input is dropped).
+    DevRegister("gamekey", L"esc|enter|space|<hex vk>: a real key press into the game window (from inside the game)", [](const std::wstring& a) {
+        WORD vk = a == L"esc" ? VK_ESCAPE : a == L"enter" ? VK_RETURN : a == L"space" ? VK_SPACE : (WORD)wcstoul(a.c_str(), nullptr, 16);
+        if (!vk) return std::wstring(L"usage: gamekey esc|enter|space|<hex vk>\n");
+        bool front = GetForegroundWindow() == g_wnd;
+        if (!front) SetForegroundWindow(g_wnd);
+        INPUT in[2] = {};
+        in[0].type = in[1].type = INPUT_KEYBOARD;
+        in[0].ki.wVk = in[1].ki.wVk = vk;
+        in[0].ki.wScan = in[1].ki.wScan = (WORD)MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
+        in[1].ki.dwFlags = KEYEVENTF_KEYUP;
+        SendInput(1, &in[0], sizeof(INPUT));
+        Sleep(60);
+        SendInput(1, &in[1], sizeof(INPUT));
+        return std::wstring(L"sent") + (front ? L"" : L" (the game was brought forward)") + L"\n";
+    });
+}
 
 int MenuHudButtons(std::vector<HudButton>& out) {
     out.clear();

@@ -1849,6 +1849,12 @@ void UpdateReference(const Scan& s) {
             if (e.owner == s.local && info && info->Has("COMMANDCENTER")) { obj = e.addr; break; }
         }
     }
+    // No selection and no citadel (a story mission): an own hero, else any own unit, not the map's corner
+    // (the assistant said "432 метра" from (0, 0) after a load, live run 2026-12-03 11:24).
+    if (!obj && !g_haveRef)
+        for (int pass = 0; pass < 2 && !obj; ++pass)
+            for (const Entry& e : s.entries)
+                if (e.addr && e.category == kMine && e.kind != kBuildings && (pass || e.kind == kHeroes)) { obj = e.addr; break; }
     if (!obj) return;
     g_refAddr = obj;
     g_refId = U32(obj + kObjId);
@@ -4494,7 +4500,16 @@ void WatchPickups(const std::vector<Objective>& obj) {
     for (auto& n : names) g_pickupNames[n.first] = n.second;
 }
 
+// The game's frame counter moved in the last 1.5 s (ScannerTick): the battle runs. On the loading screen of a
+// save the mod already counts a battle, the frame stays 0, and the objective list read then had every
+// objective shown: all 15 of Pelargir were spoken as "Новое задание" with their guides, the later ones
+// included (live run 2026-12-03 11:27:45, Saved Game 27 loaded from a battle).
+DWORD g_frameMovedAt = 0;
+uint32_t g_frameSeen = 0;
+bool GameAdvancing() { return g_frameMovedAt && GetTickCount() - g_frameMovedAt < 1500; }
+
 void WatchObjectives() {
+    if (!GameAdvancing()) return;  // loading (or paused): the list is not the game's yet; no baseline either
     std::vector<Objective> obj = ReadObjectives();
     bool first = !g_objBaseline;
     g_objBaseline = true;
@@ -4543,6 +4558,11 @@ void WatchObjectives() {
     WatchPickups(obj);
 }
 
+}  // namespace
+
+namespace {
+std::wstring MissionReport();
+std::wstring MissionAnswerDev(int qi, int ai);
 }  // namespace
 
 // Development server commands of the scanner and the navigator (devserver.h).
@@ -4630,6 +4650,38 @@ void RegisterDevCommands() {
             out += Widen(o.tag.c_str()) + L": " + ObjTraceExplain(o.tag) + (st ? L" | step: " + w + b : L" | no step") + L"\n";
         }
         return out.empty() ? std::wstring(L"none\n") : out;
+    });
+    DevRegister("assist", L"the mission assistant's questions and answers now, the \"сейчас\" steps and the game's path check (nothing pressed)",
+                [](const std::wstring&) { return MissionReport(); });
+    DevRegister("answer", L"q a: the mission assistant's answer a to question q (1-based), as End, End", [](const std::wstring& a) {
+        int q = 0, n = 0;
+        if (swscanf_s(a.c_str(), L"%d %d", &q, &n) != 2) return std::wstring(L"usage: answer q a\n");
+        return MissionAnswerDev(q, n);
+    });
+    DevRegister("select", L"<hex object> [...]: selects these objects (SelectObjectsDirect), as the mod's own selections do", [](const std::wstring& a) {
+        std::vector<uint32_t> objs;
+        std::wstringstream ss(a);
+        for (std::wstring w; ss >> w;) objs.push_back((uint32_t)wcstoul(w.c_str(), nullptr, 16));
+        if (objs.empty()) return std::wstring(L"usage: select <hex object> [...]\n");
+        SelectObjectsDirect(objs);
+        return std::wstring(L"selected ") + std::to_wstring(Selection().size()) + L"\n";
+    });
+    DevRegister("enter", L"<hex object>: the selected units enter it (MSG_ENTER, as Ctrl+End on a boat)", [](const std::wstring& a) {
+        uint32_t o = (uint32_t)wcstoul(a.c_str(), nullptr, 16);
+        return std::wstring(o && EnterObject(o) ? L"sent\n" : L"not sent\n");
+    });
+    DevRegister("pos", L"<hex object> [...]: name, position, health %", [](const std::wstring& a) {
+        std::wstring out;
+        std::wstringstream ss(a);
+        for (std::wstring w; ss >> w;) {
+            uint32_t o = (uint32_t)wcstoul(w.c_str(), nullptr, 16);
+            float x = 0, y = 0, z = 0;
+            ReadPosition(o, x, y, z);
+            wchar_t b[120];
+            swprintf_s(b, L" %08X (%.0f, %.0f, %.0f) health %d\n", o, x, y, z, HealthPercent(o));
+            out += NameOf(o) + b;
+        }
+        return out;
     });
     DevRegister("map", L"the running map's folder name", [](const std::wstring&) {
         return Widen(RoadsMapName(ObjectiveTags()).c_str()) + L"\n";
@@ -4745,6 +4797,9 @@ void ScannerTick() {
     }
     if (!battle) return;
     if (uint32_t gl = U32(kTheGameLogic)) g_lastFrame = U32(gl + 0x40);
+    // A step of a few frames is the game running; the jump from 0 to the save's frame (5016 at 11:28) is the load.
+    if (g_frameSeen && g_lastFrame > g_frameSeen && g_lastFrame - g_frameSeen < 90) g_frameMovedAt = GetTickCount();
+    g_frameSeen = g_lastFrame;
     WatchPlacement();
     static int tick = 0;
     if (tick % 2 == 1) SweepScriptsSeenOn();  // 5 times a second: scripts that fire between two looks count as fired
@@ -5498,11 +5553,12 @@ namespace {
 
 enum MQKind { kMQStep, kMQEnemies, kMQFlag, kMQPickup, kMQSelect, kMQWounded, kMQBase, kMQPower };
 enum MOKind { kMOWalk, kMOWalkFight, kMOOrder, kMOOrderFight, kMOCamera, kMOExplain, kMOSmart, kMOAttack, kMOCapture, kMOMove, kMOSelectAll,
-              kMOCast, kMORetreat, kMOSelectOne, kMOBoard, kMOSkip };
+              kMOCast, kMORetreat, kMOSelectOne, kMOBoard, kMOSail, kMOSkip };
 struct MOption {
     MOKind kind = kMOSkip;
     std::wstring words;
-    int arg = 0;  // kMOCast: which of the question's powers
+    int arg = 0;  // kMOCast: which of the question's powers; kMOBoard, kMOSail: the boat
+    uint32_t hero = 0;  // kMOBoard: the hero who boards
 };
 struct MQuestion {
     MQKind kind = kMQStep;
@@ -5624,8 +5680,23 @@ void MissionAdvise() {
     std::vector<const Entry*> steps;
     for (const Entry& e : s.entries)
         if (e.category == kTargets && e.group == "#C") steps.push_back(&e);
-    std::stable_sort(steps.begin(), steps.end(), [](const Entry* a, const Entry* b) { return a->order < b->order; });
+    // The open objectives' steps before the game's bare markers: after the Pelargir landing the marker of the
+    // firepot cache ("путь пока закрыт") came before the bridge lever of the open objective (live run
+    // 2026-12-03 11:33).
+    std::stable_sort(steps.begin(), steps.end(), [](const Entry* a, const Entry* b) {
+        if (a->objective.empty() != b->objective.empty()) return !a->objective.empty();
+        return a->order < b->order;
+    });
     for (const Entry* e : steps) {
+        // The game's own marker (no objective) on the place of an objective's step gives way to the step: it
+        // came first and the step was dropped as the same place, so Pelargir's boat landing became "Метка игры"
+        // with no boarding answer and the walk ended at the shut bridge (live run 2026-12-03 11:20, Saved Game 27).
+        if (e->objective.empty() && e->placed) {
+            bool stepThere = false;
+            for (const Entry* f : steps)
+                if (f != e && !f->objective.empty() && f->placed && std::hypot(f->x - e->x, f->y - e->y) < 100.f) stepThere = true;
+            if (stepThere) continue;
+        }
         // Two open objectives with one step (Pelargir's "Destroy the Haradrim forces" and "Reclaim all guard
         // towers" both start at tower 2, tools\audit_assist.py 2026-11-30): one question, the first.
         bool twice = false;
@@ -5760,31 +5831,50 @@ bool FocusStep(uint32_t id, const std::string& objective = std::string(), float 
     return true;
 }
 
-void MissionOpen() {
+// The answers to a question, into g_mo (MissionOpen speaks them; the dev server's "assist" lists them).
+void MissionOptions(const MQuestion& q) {
     g_mo.clear();
-    g_moPos = 0;
-    if (g_mq.empty()) return;
-    const MQuestion& q = g_mq[g_mqPos];
     auto add = [](MOKind k, const std::wstring& w) { MOption o; o.kind = k; o.words = w; g_mo.push_back(o); };
     switch (q.kind) {
         case kMQSelect: add(kMOSelectAll, L"Выделить всё войско"); break;
         case kMQStep:
             if (q.flag) add(kMOCapture, L"Захватить флаг. Советую");
-            // A boat step while the boat itself is not selected: the hero boards first (the guide's "hide" object).
+            // A boat step (the guide's words say "лодк", its "hide" object is the boat). Live run 2026-12-03
+            // 11:22-11:24, Pelargir Objective04 from Saved Game 27: a hero inside the boat stands exactly at the
+            // boat's position and leaves the selection; the boat sailed to the landing with a plain move order
+            // and the map's script put Aragorn ashore by itself. So: the hero is not aboard -> board him (the
+            // hero alone selected first: with the boat in the selection the old answer was not offered at all,
+            // and the walk took Aragorn toward the shut bridge, 2026-12-02); aboard -> sail the boat there.
             if (q.boat) {
                 Scan bs = RunScan();
-                std::vector<uint32_t> sel = Selection();
                 const Entry* boat = nullptr;
                 for (const Entry& e : bs.entries)
                     if (e.hide && e.addr && (!boat || Dist(e) < Dist(*boat))) boat = &e;
-                bool boatSelected = boat && std::find(sel.begin(), sel.end(), boat->addr) != sel.end();
-                if (boat && !boatSelected && !sel.empty()) {
-                    add(kMOBoard, L"Посадить выделенного героя в лодку, " + WhereWords(boat->x, boat->y) + L". Советую");
+                const Entry* aboard = nullptr;
+                const Entry* hero = nullptr;
+                std::vector<uint32_t> sel = Selection();
+                for (const Entry& e : bs.entries) {
+                    if (!boat || !e.addr || e.addr == boat->addr || e.category != kMine || e.kind != kHeroes) continue;
+                    if (std::hypot(e.x - boat->x, e.y - boat->y) < 10.f) { aboard = &e; continue; }
+                    // A selected hero first, then the one nearest the boat.
+                    auto rank = [&](const Entry* h) {
+                        bool s = std::find(sel.begin(), sel.end(), h->addr) != sel.end();
+                        return (s ? 0.f : 1e9f) + std::hypot(h->x - boat->x, h->y - boat->y);
+                    };
+                    if (!hero || rank(&e) < rank(hero)) hero = &e;
+                }
+                if (boat && aboard) {
+                    add(kMOSail, L"Плыть на лодке туда, " + aboard->name + L" на борту. Советую");
                     g_mo.back().arg = (int)boat->addr;
+                } else if (boat && hero) {
+                    add(kMOBoard, L"Посадить " + hero->name + L" в лодку, " + WhereWords(boat->x, boat->y) + L". Советую");
+                    g_mo.back().arg = (int)boat->addr;
+                    g_mo.back().hero = hero->addr;
                 }
             }
             if (q.placed) {
-                add(kMOWalkFight, q.flag ? std::wstring(L"Вести туда по маршруту, с боем по пути") : L"Вести туда по маршруту, с боем по пути. Советую");
+                bool advised = q.flag || (!g_mo.empty() && g_mo.back().words.find(L"Советую") != std::wstring::npos);
+                add(kMOWalkFight, advised ? std::wstring(L"Вести туда по маршруту, с боем по пути") : L"Вести туда по маршруту, с боем по пути. Советую");
                 add(kMOOrderFight, L"Прямо туда, с боем по пути");
                 add(kMOWalk, L"По маршруту, не отвлекаясь на врагов");
                 add(kMOCamera, L"Только камера туда");
@@ -5824,6 +5914,13 @@ void MissionOpen() {
             break;
     }
     add(kMOSkip, L"Пропустить");
+}
+
+void MissionOpen() {
+    g_mo.clear();
+    g_moPos = 0;
+    if (g_mq.empty()) return;
+    MissionOptions(g_mq[g_mqPos]);
     g_mInOptions = true;
     Speak(L"Варианты: " + std::to_wstring(g_mo.size()) + L". " + g_mo[0].words + L", 1 из " + std::to_wstring(g_mo.size()) +
               L". PageDown: другие, End: выбрать, Home: назад.",
@@ -5869,10 +5966,21 @@ void MissionAnswer() {
             Speak(L"Камера там", true);
             return;
         case kMOBoard:
-            Speak(EnterObject((uint32_t)o.arg) ? std::wstring(L"Садится в лодку. Потом выделите лодку и снова выберите этот шаг: лодка поплывёт туда.")
+            if (o.hero) SelectObjectsDirect({o.hero});  // MSG_ENTER goes to the selection: the hero alone
+            Speak(EnterObject((uint32_t)o.arg) ? std::wstring(L"Садится в лодку. Когда сядет, снова F1: помощник поведёт лодку.")
                                                : L"Приказ не прошёл",
                   true);
             return;
+        case kMOSail: {
+            SelectObjectsDirect({(uint32_t)o.arg});
+            Sleep(200);
+            bool sent = DirectMove(q.x, q.y, q.z);
+            LogLine(L"mission: boat sails to the step");
+            Speak(sent ? std::wstring(L"Лодка плывёт к месту. У берега высадите героя: режим команд, Evacuate, если игра не высадит его сама.")
+                       : L"Приказ не прошёл",
+                  true);
+            return;
+        }
         case kMOExplain: {
             std::wstring t = q.objective.empty() ? std::wstring() : ObjTraceExplain(q.objective);
             if (t.empty() && FocusStep(q.id)) { DescribeCurrent(); return; }
@@ -5941,6 +6049,10 @@ bool MissionKeys(bool gameFocused) {
         if (g_mission && !MenuInBattle()) { g_mission = false; LogLine(L"mission: off (battle over)"); }
         return false;
     }
+    if (f1 && !ctrl && !shift && !g_mission && !GameAdvancing()) {
+        Speak(L"Игра ещё загружается или стоит на паузе. Помощник ответит, когда она пойдёт.", true);
+        return true;
+    }
     if (f1 && !ctrl && !shift) {
         g_mission = !g_mission;
         g_mInOptions = false;
@@ -5975,6 +6087,57 @@ bool MissionKeys(bool gameFocused) {
     } else if (home) MissionSay(true);
     else if (end) MissionOpen();
     return true;
+}
+
+// The dev server's "assist" (goal 1 of ЦЕЛИ.txt, 2026-12-03): what the assistant would ask now, as text,
+// with no key pressed and nothing spoken: every question with its answers, every "сейчас" step (shut,
+// placed, where its words come from) and the game's own path check from the first selected unit to each
+// placed step (PathExists: 1 a path, 0 none). The player's place in the questions is kept.
+std::wstring MissionReport() {
+    auto mq = g_mq;
+    auto mo = g_mo;
+    int qp = g_mqPos, op = g_moPos;
+    bool inOpt = g_mInOptions;
+    MissionAdvise();
+    std::vector<uint32_t> sel = Selection();
+    std::wstring out;
+    wchar_t b[200];
+    swprintf_s(b, L"selected %u, reference (%.0f, %.0f), running %d\n", (unsigned)sel.size(), g_refX, g_refY, (int)GameAdvancing());
+    out += b;
+    for (size_t i = 0; i < g_mq.size(); ++i) {
+        const MQuestion& q = g_mq[i];
+        swprintf_s(b, L"Q%u kind %d (%.0f, %.0f)%s%s%s", (unsigned)(i + 1), (int)q.kind, q.x, q.y, q.placed ? L"" : L" no place",
+                   q.boat ? L" boat" : L"", q.flag ? L" flag" : L"");
+        out += b;
+        if (!q.objective.empty()) out += L" [" + Widen(q.objective.c_str()) + L"]";
+        if (q.kind == kMQStep && q.placed && !sel.empty()) out += L" path " + std::to_wstring(PathExists(sel[0], q.x, q.y, q.z));
+        out += L"\n  " + q.text + L"\n";
+        MissionOptions(q);
+        for (size_t k = 0; k < g_mo.size(); ++k) out += L"  A" + std::to_wstring(k + 1) + L": " + g_mo[k].words + L"\n";
+    }
+    Scan s = RunScan(true);
+    for (const Entry& e : s.entries)
+        if (e.category == kTargets && e.group == "#C") {
+            swprintf_s(b, L"step (%.0f, %.0f) %S%s%s%s [", e.x, e.y, e.nameSource, e.placed ? L"" : L" no place", e.blocked ? L" shut" : L"",
+                       e.live ? L" live" : L"");
+            out += b + Widen(e.objective.c_str()) + L"] " + e.name + L"\n";
+        }
+    g_mq = mq, g_mo = mo, g_mqPos = qp, g_moPos = op, g_mInOptions = inOpt;
+    return out.empty() ? std::wstring(L"no questions\n") : out;
+}
+
+// The dev server's "answer q a": the assistant's answer a (1-based) to question q, as End, End would
+// choose it; what it speaks is in "said".
+std::wstring MissionAnswerDev(int qi, int ai) {
+    MissionAdvise();
+    if (qi < 1 || qi > (int)g_mq.size()) return L"no question " + std::to_wstring(qi) + L" of " + std::to_wstring(g_mq.size()) + L"\n";
+    g_mqPos = qi - 1;
+    MissionOptions(g_mq[g_mqPos]);
+    if (ai < 1 || ai > (int)g_mo.size()) return L"no answer " + std::to_wstring(ai) + L" of " + std::to_wstring(g_mo.size()) + L"\n";
+    g_moPos = ai - 1;
+    std::wstring words = g_mo[g_moPos].words;
+    MissionAnswer();
+    return L"answered: " + words + L"\n";
 }
 
 }  // namespace
