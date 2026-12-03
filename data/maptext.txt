@@ -3472,3 +3472,29 @@ SCRIPT:WEATHERTOPWITCHKING01	Give up the halfling, she-elf!
 SCRIPT:WORKPITHINT01	Hobbits have been put to work in the Work Pit, free them and they'll join the fight for the Shire!
 SCRIPT:WORMTAUNT01	Take m boss, I'll make sure no more come from this direction gnehehe!
 TEMP:HALBARADINTRO01	This is an evil door, and my death lies beyond it. I will dare to pass it nonetheless
+map good amon hen|SCRIPT:FRODO01	Frodo: It has taken Boromir...
+map good amon hen|SCRIPT:LUREWARNING01	Frodo can throw rock lures to distract the Uruk-hai.
+map good amon hen|SCRIPT:LUREWARNING02	Once the Uruks have discovered a lure they will start to patrol the forest again.
+map good battle of dale and erebor|SCRIPT:DEBUG_WAVE_PAUSE	Waves Paused:
+map good battle under the trees|SCRIPT:DEBUG_DISABLE_STANDERS	Reveal
+map good black gate|SCRIPT:DEBUG_DISABLE_STANDERS	Orc Standers Disabled
+map good cirith ungol|SCRIPT:MGAMONH_FRODO027	Frodo: I'm trapped here!
+map good ithilien|SCRIPT:FAILSAFETIMER	Mission will end in:
+map good minas inner|SCRIPT:DEBUG_DISABLE_STANDERS	Orc Standers Disabled
+map good minas inner|SCRIPT:HINT_INNER_RETREAT_SETUP_TIMER	Hold the second level for:
+map good minas inner|SCRIPT:MGFOTR_GANDALF372	We can no longer hold them here. Fall back men!
+map good minas outer|SCRIPT:DEBUG_DISABLE_STANDERS	Orc Standers Disabled
+map good minas outer|SCRIPT:HINT_INNER_RETREAT_SETUP_TIMER	Hold the upper level for:
+map good minas outer|SCRIPT:MGFOTR_GANDALF372	The gate has fallen! We can no longer hold them here. Fall back men!
+map good osgiliath|SCRIPT:MGAMONH_FRODO027	I'm trapped here!
+map good pelargir|SCRIPT:FAILSAFETIMER	Stuck hero will be teleported in:
+map good pelargir|SCRIPT:MGFOTR_ELROHIR050	We must save all that we can!
+map good pelargir|SCRIPT:MGFOTR_HALBARAD039	This is Aragorn, son of Arathorn. He is the heir of Elendil, and to the Throne of Gondor.
+map good pelennor fields|SCRIPT:DEBUG_DISABLE_STANDERS	Orc Standers Disabled
+map good pelennor fields|SCRIPT:DEBUG_WAVE_PAUSE	Reinforcements Paused:
+map good pelennor fields|SCRIPT:MGFOTR_ELROHIR050	Elrohir: We must save all that we can!
+map good pelennor fields|SCRIPT:MGFOTR_HALBARAD039	Halbarad: This is Aragorn, son of Arathorn. He is the heir of Elendil, and to the Throne of Gondor.
+map good shadow of the past|SCRIPT:FRODO01	Frodo: I have to leave the Shire. Sam and I must get to Bree
+map good shadow of the past|SCRIPT:LUREWARNING01	The hobbits can throw rock lures to distract the Ringwraiths.
+map good shadow of the past|SCRIPT:LUREWARNING02	Once the Ringwraiths have lost sight of the hobbits or discovered a lure they will start to patrol the forest again.
+map good taming of smeagol|SCRIPT:DEBUG_DISABLE_STANDERS	Orc Standers Disabled

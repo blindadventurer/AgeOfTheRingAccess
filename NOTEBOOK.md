@@ -443,6 +443,23 @@ PROVEN by test 2026-11-04 23:38-23:44 (log): map choice works ("told the list's 
 - Pelargir after the lighthouse (01:35-01:39): Objective04's first step "место высадки в городе" (4052 1979) is reached only by boat; the walk check from the island left it out ("left out, no path"), the shut bridge's lever (a gate step) became the step and the route said "Сначала дойти до места «Pelargir, Inner»". Fix: an objective whose earliest remaining guide step says "лодк" takes it as the step (gate ignored); the assistant's step question offers first "Посадить выделенного героя в лодку" (EnterObject on the guide's hide object) while the boat is not selected. The walk's point name drops "<objective>. Сейчас: ".
 - Checks: build without errors, audit_spoilers 0 left. Not checked live (game closed).
 
+## Пеларгир, прогон Claude 2026-12-03 14:40-15:18 (goal 5 of ЦЕЛИ.txt, stopped: the player plays it himself; core generation 6, build 15:20, deployed into the running game)
+- Claude played from Saved Game 27 (Aragorn at the lighthouse, Objective04 open) with the mission assistant's answers only (tools/assist_pick.py: F1, PageDown to the question, End, PageDown to the answer, End; then watches the selected unit). No accelerator used. Full log: research/live/pelargir-run-2026-12.txt.
+- What happened, PROVEN live:
+  - boat: "Посадить Aragorn в лодку", then "Плыть на лодке туда, Aragorn на борту": sailed, the map's script put Aragorn ashore;
+  - bridge winch, firepot cache (Objective05 done 15:10:44), main gate lever (Objective04 done 15:12:54): quiet route by the map's roads, the mod turned the levers;
+  - first prison gate: "Вести туда ... с боем" broke it ("Готово: решётка темницы. Осталось: 4", 15:15:37);
+  - 15:18:20 "Elrohir has fallen": mission lost. The map's "Lose Condition (OVERRIDE ME)" loses on the death of any of Aragorn, Gimli, Legolas, Halbarad, Haldir, Elladan, Elrohir, Angbor (tools/mapfile.py). Angbor was at 7 %. The assistant gave no warning: its wounded question started under 40 %, and it offered no retreat when no own unit stood clear of foes.
+- Fixed during the run (all in the deployed build):
+  - stealth steps advised "с боем": an objective whose guide has danger > 0 now advises "По маршруту, не отвлекаясь на врагов" (scanner.cpp MissionOptions);
+  - "Шаг уже сменился": FocusStep sets the «цели» category before Refresh (the «сейчас» steps exist only there);
+  - the path check of the step question started from the selected winch: PathUnit skips selected buildings and levers;
+  - Aragorn stalled at the start of bridge 01 and the map's Stuck failsafe moved him back: the guide point is now past the bridge (3393 1650, guides.ini);
+  - the countdown said "Mission will end in" (Ithilien's text): data/maptext.txt now has per-map lines "<map folder>|LABEL" (make_maptext.py, 26 lines for 11 labels), hints.cpp takes the running map's line first (RoadsLastMapName); Pelargir says "Stuck hero will be teleported in:";
+  - wounded heroes: the question starts below 60 %, and with no safe own unit the answer "Отвести к своим" leads to the own unit 15-200 m away with the fewest foes. NOT tested live (built after the loss).
+- Still open (not fixed): the tracer calls allies and objects targets ("уничтожить: Elladan", "уничтожить: Burodapan - Horn", "уничтожить: Pelargir - Tower 08 Scaffold"); Kingsfoil offered as an attack; data/protect.txt for Pelargir lists only Angbor and Haldir (make_protect reads only those two from the scripts).
+- Test for the player (Saved Game 27): F1 on the boat step: "Посадить Aragorn в лодку", then "Плыть на лодке туда"; the stealth steps advise "По маршруту, не отвлекаясь на врагов"; the bridge step crosses without stopping; if a countdown is heard it says "Stuck hero will be teleported in"; in the prison fight every hero must live: below 60 % health F1 asks about the wounded hero and offers "Отвести к своим". Log words: "mission: answer", "order: enter id", "mission: boat sails to the step".
+
 ## Live check of the mission assistant by Claude alone (Живая проверка помощника), 2026-12-03 (goal 1 of ЦЕЛИ.txt)
 
 - Player's permission 2026-12-03: Claude starts the game itself, loads the player's saves and presses the mod's keys through the dev server while the player is away; the saves folder is put back exactly afterwards.
@@ -1291,6 +1308,7 @@ What went wrong and how to avoid it.
 ## Test log
 
 One line per in-game test: date, what was tested, result.
+- 2026-12-03 14:40-15:18 (Claude, build 15:0x): Pelargir from Saved Game 27 with assistant answers only: boat, winch, bridge, firepots, main gate done, first prison gate broken; lost at 15:18 (Elrohir died). Fixes deployed 15:20, see "Пеларгир, прогон Claude".
 - 2026-12-02 01:18-02:22 (player, build 2026-11-30): Pelargir from Saved Game 27, Objectives 01-03 won with the mission assistant (route with a fight, flags captured, chest and token picked); after the lighthouse the assistant led nowhere; War of the Ring Southern Conquest as Rohan turns 1-5: builds, hires, moves, award worked; real time through the window failed (player used OCR), second Edoras battle with empty scanner lists. Fixes deployed same day, see "Test of 2026-12-02".
 - 2026-11-28 21:56-22:22 (player, new Southern Conquest as Gondor): assistant builds, moves, hires, two real-time battles loaded and fought; battle window click failed (direct method used); capture of docks impossible (flag not listed).
 - 2026-11-28 20:59-21:15 (Claude via dev.py): real-time battle for Isengard never loaded after earlier auto-resolves and a closed notice; game lost, no save.

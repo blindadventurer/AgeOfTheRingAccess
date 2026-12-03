@@ -12,6 +12,7 @@
 #include "log.h"
 #include "memory.h"
 #include "objects_db.h"
+#include "roads.h"
 #include "speech.h"
 #include "strings.h"
 
@@ -164,10 +165,21 @@ std::wstring TimeWords(int seconds) {
 
 int Bucket(int seconds) { return seconds > 60 ? 0 : seconds > 30 ? 1 : seconds > 10 ? 2 : 3; }
 
+// A label's text in the running map's map.str: its own line ("<map>|LABEL", the labels whose text differs
+// between maps, tools\make_maptext.py) first, then the shared table. Null when no map.str has it.
+const std::wstring* MapText(const std::string& upperLabel) {
+    std::string map = RoadsLastMapName();
+    if (!map.empty()) {
+        auto own = g_mapText.find(map + "|" + upperLabel);
+        if (own != g_mapText.end()) return &own->second;
+    }
+    auto it = g_mapText.find(upperLabel);
+    return it != g_mapText.end() ? &it->second : nullptr;
+}
+
 std::wstring Lookup(const std::string& label) {
     if (label.empty()) return {};
-    auto it = g_mapText.find(Upper(label));
-    if (it != g_mapText.end()) return it->second;  // map.str overrides lotr.str in the game
+    if (const std::wstring* t = MapText(Upper(label))) return *t;  // map.str overrides lotr.str in the game
     std::wstring t = LookupStr(label);
     for (size_t p; (p = t.find(L"\\n")) != std::wstring::npos;) t.replace(p, 2, L". ");
     return t;
@@ -300,8 +312,7 @@ void Handle(uintptr_t action, int type) {
     case kSoundPlayNamed:
     case kSpeechPlay: {
         std::string name = ParamString(action, n, 0);
-        auto it = g_mapText.find("SCRIPT:" + Upper(name));
-        if (it != g_mapText.end()) Add(SpeakerFromName(name) + L": " + it->second, true, "line " + name);
+        if (const std::wstring* t = MapText("SCRIPT:" + Upper(name))) Add(SpeakerFromName(name) + L": " + *t, true, "line " + name);
         break;
     }
     }

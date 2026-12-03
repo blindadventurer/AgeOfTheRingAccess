@@ -19,5 +19,7 @@ struct RoadPoint { float x, y; };
 // Returns false when no map matches or no road gets close to both ends.
 // The folder of the map whose objectives these are ("map good weathertop"), empty when unknown.
 std::string RoadsMapName(const std::vector<std::string>& tags);
+// The map RoadsMapName found last (no lookup; the scanner asks RoadsMapName at every battle scan).
+std::string RoadsLastMapName();
 bool RoadsPlan(const std::vector<std::string>& tags, float ux, float uy, float tx, float ty, float maxX,
                float maxY, bool allowDirect, std::vector<RoadPoint>& out);

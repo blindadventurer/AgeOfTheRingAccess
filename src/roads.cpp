@@ -91,6 +91,11 @@ std::string RoadsMapName(const std::vector<std::string>& tags) {
     return i >= 0 ? g_maps[i].name : std::string();
 }
 
+std::string RoadsLastMapName() {
+    int i = g_lastMap;
+    return i >= 0 && i < (int)g_maps.size() ? g_maps[i].name : std::string();
+}
+
 void RoadsLoad(const std::wstring& path) {
     std::ifstream f(path, std::ios::binary);
     std::string line;

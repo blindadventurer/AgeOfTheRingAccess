@@ -5691,10 +5691,13 @@ void MissionAdvise() {
     };
     // Own heroes below 40 % (goal 5, 2026-11-30): pull back to the own units with no enemy by them, or a
     // ready heal of a hero within 80 m (command mode's quick cast gives it the nearest fitting ally).
+    // Asked below 60 %: in Pelargir's siege every hero's death loses the mission ("Lose Condition (OVERRIDE
+    // ME)": Aragorn, Gimli, Legolas, Halbarad, Haldir, Elladan, Elrohir, Angbor), and Elrohir went from 48 %
+    // to dead within a minute of the city fight with no question (live 2026-12-03 15:17-15:18).
     for (const Entry& e : s.entries) {
         if (!e.addr || e.kind != kHeroes || e.category != kMine) continue;
         int p = HealthPercent(e.addr);
-        if (p <= 0 || p >= 40) continue;
+        if (p <= 0 || p >= 60) continue;
         MQuestion q;
         q.kind = kMQWounded;
         q.addr = e.addr;
@@ -5706,6 +5709,19 @@ void MissionAdvise() {
             float d = std::hypot(f.x - e.x, f.y - e.y);
             if (d < 150.f || foesNear(f.x, f.y, 250.f)) continue;
             if (!q.safe || d < best) q.safe = true, best = d, q.sx = f.x, q.sy = f.y;
+        }
+        // No own unit stands clear of enemies (a whole city at war: Angbor at 11 % had only "Выделить только
+        // его" and "Камера", live 2026-12-03 15:17): the own unit 15 m or more away with the fewest enemies
+        // around it, if fewer than around the hero.
+        if (!q.safe) {
+            int here = foesNear(e.x, e.y, 250.f), fewest = here;
+            for (const Entry& f : s.entries) {
+                if (!f.addr || f.addr == e.addr || f.category != kMine || f.kind == kBuildings) continue;
+                float d = std::hypot(f.x - e.x, f.y - e.y);
+                if (d < 150.f || d > 2000.f) continue;
+                int n = foesNear(f.x, f.y, 250.f);
+                if (n < fewest || (q.safe && n == fewest && d < best)) q.safe = true, fewest = n, best = d, q.sx = f.x, q.sy = f.y;
+            }
         }
         for (const Entry& h : s.entries) {
             if (q.caster || !h.addr || h.kind != kHeroes || h.category != kMine || std::hypot(h.x - e.x, h.y - e.y) > 800.f) continue;
@@ -5876,8 +5892,11 @@ void MissionAdvise() {
 // "сейчас" entry within 30 m of the question's point, counts too.
 bool FocusStep(uint32_t id, const std::string& objective = std::string(), float x = 0, float y = 0, bool placed = false) {
     bool resorted = false;
-    Scan s = Refresh(false, resorted);
+    // "цели" first: Refresh builds the "сейчас" steps only for that category. With "мои" open (the player
+    // browsed his army before F1) the scan had no step and every walk answer said "Шаг уже сменился"
+    // (Pelargir, live 2026-12-03 14:47:06, and goal 3's alley step).
     g_category = kTargets;
+    Scan s = Refresh(false, resorted);
     PickTargetGroup(TargetGroups(s), "#C");
     Reorder(s, true);
     std::vector<uint32_t>& order = CurrentOrder();
@@ -5940,6 +5959,21 @@ void MissionOptions(const MQuestion& q) {
             }
             if (q.placed) {
                 bool advised = q.flag || (!g_mo.empty() && g_mo.back().words.find(L"Советую") != std::wstring::npos);
+                // A stealth objective (its guide has a detection radius, stealth.ini "danger"): a fight on the way
+                // is a detection, and kills bring the Hasharin (Pelargir's stealth part, live 2026-12-03 14:47:
+                // the advised answer was "с боем по пути"). There the quiet walk is advised; the route stops
+                // before a patrol (StealthTick, "Стою, патруль рядом"). Also with the eternal stealth on: the guards
+                // do not see Aragorn then, but a fight on the way still kills them, and 5 kills bring the Hasharin.
+                auto g = g_guides.find(UpperA(q.objective));
+                bool stealth = g != g_guides.end() && g->second.danger > 0;
+                if (stealth && !advised) {
+                    add(kMOWalk, L"По маршруту, не отвлекаясь на врагов. Советую: здесь нужно не попадаться на глаза");
+                    add(kMOWalkFight, L"Вести туда по маршруту, с боем по пути");
+                    add(kMOOrderFight, L"Прямо туда, с боем по пути");
+                    add(kMOCamera, L"Только камера туда");
+                    add(kMOExplain, L"Что ждёт игра");
+                    break;
+                }
                 add(kMOWalkFight, advised ? std::wstring(L"Вести туда по маршруту, с боем по пути") : L"Вести туда по маршруту, с боем по пути. Советую");
                 add(kMOOrderFight, L"Прямо туда, с боем по пути");
                 add(kMOWalk, L"По маршруту, не отвлекаясь на врагов");
