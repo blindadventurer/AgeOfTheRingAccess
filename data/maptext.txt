@@ -1,8 +1,4 @@
-CONTROLBAR:TOOLTIPBUILDDALEROYALGUARDADVENTUREX	Requires Level 3 Dale Garrison and King Brand. Hero Unit. Limited to 1.. Strong vs. Cavalry . Able to switch formation for improved defensive capabilities . . The retinue of Dalish royal guards was founded soon after Bard restored the great city of Dale. Its members have served as the personal guard of the Barding kings ever since.
-CONTROLBAR:TOOLTIPBUILDDWARVENMENOFDALEHORDEX	Requires Level 2 Dale Garrison . Strong vs. Infantry and Monsters . Can Fire Black Arrows . . In Dalish military tradition, skillful use of the longbow is a prime mark of an excellent soldier.
-CONTROLBAR:TOOLTIPGLOINGLORIOUSCHARGEX	Requires Level 3. Modifier type: Spell. Nearby units gain a +15% speed bonus, +50% experience bonus and resistance to fear and terror for 20 seconds. Left click to activate
 CONTROLBAR:TOOLTIPRANGERLUREITHILIENNEW	Call out to hidden ranger units . Left click to activate
-CONTROLBAR:TOOLTIPVENTURECAPITALISMX	Requires Level 5. Targeted Mine, Orchard or Grand Forge has +200% increased production for 30 seconds. Left click icon then left click on target
 DIALOGEVENT:MGFOTR_AMDIR001	Thank you my friends, I feared the worst.
 DIALOGEVENT:MGFOTR_AMDIR002	We were taken in the night by surprise. Some dark presence has stirred the dead, and conceals them from our watch.
 DIALOGEVENT:MGFOTR_AMDIR003	I saw one of my group taken, wounded but alive. We should search the camp for any signs of a trail.
@@ -330,11 +326,6 @@ SCRIPT: MGFOTR_FARAMIR091	Faramir: I'm glad you're home, brother. Gondor has mis
 SCRIPT:AMBUSHSETUPHINT	Move to the Ambush site to prepare your defences.
 SCRIPT:AMBUSHSETUPTIMER	The Ruffian horde will arrive in
 SCRIPT:ANGBORTIMER_ROTK	Angbor will arrive in:
-SCRIPT:ANNOUNCEMENT_DUNEDAIN	We found out that there are more Dunedain lingering in this land. Let us find them and assail the enemy together.
-SCRIPT:ANNOUNCEMENT_REINFORCEMENTS	We have returned with help. Let us put these foul beasts to the sword!
-SCRIPT:ANNOUNCEMENT_SONSOFELROND	We owe you thanks, Lord Glorfindel. Now let us continue together and rid the High Pass of this orc infestation.
-SCRIPT:ANNOUNCEMENT_TWINS	Continue without us. We will follow the hidden paths and find out if the Dunedain still wander these hills.
-SCRIPT:ANNOUNCEMENT_UNITHINT	Build a base and recruit more units so that we may safely venture into the Pass.
 SCRIPT:ARAGORN05	Aragorn: You have kept your honor...
 SCRIPT:ARAGORN06	Aragorn: I will not let the White City fall.
 SCRIPT:ARAGORN07	Aragorn: You misstepped, Boromir. But through your courage, you kept your honour.
@@ -423,7 +414,6 @@ SCRIPT:CAMP03	Haldir: Then we must come to their aid, with all speed!
 SCRIPT:CAPTURETIMER	Forces will transfer in:
 SCRIPT:CARTOGRAPHERSGUILD	CARTOGRAPHERS GUILD
 SCRIPT:CLOAKWARNING	Use hobbit powers to hide from the Ringwraiths
-SCRIPT:COMPLETE_MEMIRKWOOD_SAENATHRA02	Great. Now we can recruit more spiderlings from their lairs.
 SCRIPT:COUNTER - DEBUG - NAZGUL ATTACKING	Nazgul - Attacking =
 SCRIPT:COUNTER - DEBUG - NAZGUL HOBBITS SPOTTED	Nazgul - Hobbits Near =
 SCRIPT:COUNTER - DEBUG - NAZGUL LEAVING	Nazgul - Leaving =
@@ -578,8 +568,6 @@ SCRIPT:DIALOGUE_WESTFOLD_GATE 03	Please meet with Dunhere, my captain, in the to
 SCRIPT:DIALOGUE_WESTFOLD_KEEP 07	Gandalf: Rally your men to the bridge. My companions and I will do what we can to aid you in this fight.
 SCRIPT:DIALOGUE_WESTFOLD_KEEP 08	Legolas: Gandalf, I will stay behind to lend my aid to the defenders.
 SCRIPT:DIALOGUE_WESTFOLD_KEEP 09	Gimli: I will stay with the Elf. There will likely be axe work that needs doing.
-SCRIPT:DIALOG_G01_01B	ARWEN: We've just razed a goblin encampment to the west!
-SCRIPT:DIALOG_G01_02B	ARWEN: There are more goblins setting up camp across the Bruinen!
 SCRIPT:DOLGULDUR_GATE_TIMER	Defend the gate for:
 SCRIPT:DOLGULDUR_WC_ENT_REINFORCEMENTS	Another Corrupted Entwife has arrived.
 SCRIPT:DOLGULDUR_WC_SPIDERS_REINFORCEMENTS	More spiderlings from Maurnath's Brood have arrived.
@@ -607,7 +595,6 @@ SCRIPT:ELROND001	You have shown remarkable resilience, my dear hobbit. Rest now,
 SCRIPT:ELROND002	This Ring, have you put it on very often? I caution against it... its power is deceiving, and it has a will of its own.
 SCRIPT:ELROND003	Not only does it draw the servants of the Enemy, it has a history of betraying its former bearers...
 SCRIPT:EOWYNSHIELDHINT01	Collect shields from the battlefield to withstand the Witch-king's attacks.
-SCRIPT:EVILGREYHAVENSGKARRIVALX	The mighty Orc-chief Muzgash has arrived with aid!
 SCRIPT:FAILSAFETIMER	Mission will end in:
 SCRIPT:FERNY_ATK2	Show 'm how we do things!
 SCRIPT:FERNY_ATK5	Shouldn't have crossed Bill Ferny!
@@ -826,29 +813,16 @@ SCRIPT:LUREWARNING02	Once the Uruks have discovered a lure they will start to pa
 SCRIPT:MAP 01	This map records that the western and southern passages through Moria were overrun by Goblins.
 SCRIPT:MAP 02	We should take the eastern road when we can.
 SCRIPT:MARKETS	MARKETS
-SCRIPT:MEEREBORBOFUR	Bofur: Slay these pesky Easterlings assaulting our halls!
-SCRIPT:MEEREBORDWALIN01	That fool Dwalin is attacking our base! Let him share the fate of his brother!
-SCRIPT:MEEREBORKILLBRAND	Kill this petty king of Dale!
-SCRIPT:MEEREBORKILLDAIN	King Dain and his heir must be destroyed. Slay them!
 SCRIPT:MEETING01	Celeborn: You bring great evil with you, Ringbearer.
 SCRIPT:MEETING02	Galadriel: Yet you all are welcome here.
 SCRIPT:MEETING03	Celeborn: We shall have council later. First, let us repel this vile assault upon our sacred realm.
 SCRIPT:MEETING04	Galadriel: Stay close to us, Periannath. Our warriors will see to your safety.
-SCRIPT:MEGREYHAVENS_CIRDAN	Slay Cirdan, Lord of the Havens!
-SCRIPT:MEGREYHAVENS_CIRDANX	The Lord of the Havens is dead!
 SCRIPT:MEMINAS_GIMLI001	Gimli: There's plenty for the both of us! May the best Dwarf win!
-SCRIPT:MEOLDFORESTROAD_KILLRADAGAST	Kill Radagast and his retinue!
-SCRIPT:MEOLDFORESTROAD_RADAGAST	Mouth of Sauron: That foolish wizard from Rhosgobel is here, thinking he can salvage the Elves from their doom. Kill him!
-SCRIPT:MEOLDFORESTROAD_RADAGASTKILLED	One of the Istari lies dead. The Dark Lord will be pleased!
-SCRIPT:MEOLDFORESTROAD_SAENATHRA01	Spiderlings of Mirkwood are Saenathra's brood. Bring her to seize control over them!
 SCRIPT:MEOSGIL_FARAMIR001	Faramir: For the glory of Gondor!
 SCRIPT:MERRY001	Have you spoken to Bilbo yet?
 SCRIPT:MERRY002	The old hobbit seems to be entirely content and at peace here.
 SCRIPT:MERRY01	Merry: That black rider was looking for something...or someone...Frodo?
 SCRIPT:MERRY02	Merry: Buckleberry Ferry, follow me!
-SCRIPT:MESHIRE_FATTYANNOUCEMENT	Fatty Bolger has rallied the Hobbits against our forces. Kill this unexpected host!
-SCRIPT:MESHIRE_FATTYATTACK	Golfimbul: That stunted, fat coward has returned with an army, slay them all!
-SCRIPT:MEWITHEREDHEATH_LASTSTAND	The Dwarves have sent an army in a last attempt to defend this land. Destroy them!
 SCRIPT:MFOTR_ARAGORN399	The Water Gate. Opening this will free up passage from the River.
 SCRIPT:MGAMONH_ARAGORN030	Wolves! We're under attack!
 SCRIPT:MGAMONH_FRODO014	Frodo: Thank you, my friend.
@@ -902,7 +876,7 @@ SCRIPT:MGFOTR_ARAGORN227	Aragorn: I hold your oath fulfilled... Go... be at peac
 SCRIPT:MGFOTR_ARAGORN229	Aragorn: Long ago, a Prince of Rohan ventured into this accursed mountain, . determined to prove his courage. He never returned.
 SCRIPT:MGFOTR_ARAGORN230	Aragorn: Your time has long since passed, young Prince.
 SCRIPT:MGFOTR_ARAGORN232	Aragorn: I must bid thee farewell, Baldor, son of Brego. May you resume your long rest in peace.
-SCRIPT:MGFOTR_ARAGORN233	We have broken their enchantment
+SCRIPT:MGFOTR_ARAGORN233	We have broken their enchantment.
 SCRIPT:MGFOTR_ARAGORN234	We must move on.
 SCRIPT:MGFOTR_ARAGORN235	A belt of kingly make. This must belong to Baldor.
 SCRIPT:MGFOTR_ARAGORN236	A brooch of the House of Eorl. We should return this to Baldor.
@@ -922,8 +896,8 @@ SCRIPT:MGFOTR_ARAGORN248	Aragorn: No. But I deem the time unripe, and I have no 
 SCRIPT:MGFOTR_ARAGORN249	Frodo is alive. That is what I must believe.
 SCRIPT:MGFOTR_ARAGORN250A	Indeed, my friend. The Dark Lord believes his victory is inevitable.
 SCRIPT:MGFOTR_ARAGORN250B	That it lies within the nature of Man's base desires. He must be proven wrong.
-SCRIPT:MGFOTR_ARAGORN251	Do not despair Haldir of Lothlorien. There is always hope
-SCRIPT:MGFOTR_ARAGORN260	The dead linger on this path
+SCRIPT:MGFOTR_ARAGORN251	Do not despair, Haldir of Lothlorien. There is always hope.
+SCRIPT:MGFOTR_ARAGORN260	The dead linger on this path.
 SCRIPT:MGFOTR_ARAGORN261	Even through living death they obey!
 SCRIPT:MGFOTR_ARAGORN262	Stay alert. Move with caution.
 SCRIPT:MGFOTR_ARAGORN263	Stay together!
@@ -1053,8 +1027,8 @@ SCRIPT:MGFOTR_BALDOR003	Baldor: They chased me through long corridors... I could
 SCRIPT:MGFOTR_BALDOR004	Perish traitors!
 SCRIPT:MGFOTR_BALDOR005	I shall have vengeance!
 SCRIPT:MGFOTR_BALDOR006	Your wickedness will end!
-SCRIPT:MGFOTR_BALDOR007	Curse you turncloak!
-SCRIPT:MGFOTR_BALDOR008	Taste Rohirric steel coward!
+SCRIPT:MGFOTR_BALDOR007	Curse you, turncloak!
+SCRIPT:MGFOTR_BALDOR008	Taste Rohirric steel, coward!
 SCRIPT:MGFOTR_BALDOR009	Baldor: I lost my girdle, given to me by my grandfather... by Eorl.
 SCRIPT:MGFOTR_BALDOR010	Baldor: My brooch, too, a gift from my faithful wife...
 SCRIPT:MGFOTR_BALDOR011	Baldor: ...and my helm, forged many years ago in the great Dwarf-smithies of the Grey Mountains...
@@ -1114,7 +1088,7 @@ SCRIPT:MGFOTR_BEREGOND008	Beregond: No captain am I! I am but a humble guard of 
 SCRIPT:MGFOTR_BEREGOND009	Beregond: Mithrandir has disappeared. I do not know where to. He did not look happy.
 SCRIPT:MGFOTR_BEREGOND011	The Master-at-Arms awaits you, friend. Don't keep him waiting!
 SCRIPT:MGFOTR_BEREGOND012	Did you now? I hope he didn't distract you too much. That boy loves his games.
-SCRIPT:MGFOTR_BEREGOND013	I am honoured to stand by your side, my King
+SCRIPT:MGFOTR_BEREGOND013	I am honoured to stand by your side, my King.
 SCRIPT:MGFOTR_BEREGOND014	Your valour inspires us all, Aragorn. Let us show them the glory of Gondor.
 SCRIPT:MGFOTR_BERGIL01	Bergil: Hello there! I am Bergil, son of Beregond of the Guards. I haven't seen you before. What is your name?
 SCRIPT:MGFOTR_BERGIL02	Bergil: You? How old are you? You look much too short to be a guard!
@@ -1127,7 +1101,7 @@ SCRIPT:MGFOTR_BERGIL08	Bergil: Come again soon, I beg. I wish there was no war, 
 SCRIPT:MGFOTR_BERGIL09	Bergil: Farewell for this time! Thank you for your company. Take my greetings to my father!
 SCRIPT:MGFOTR_BILBO005	Bilbo: Tell me again lad... where are we going?
 SCRIPT:MGFOTR_BILBO006	Frodo... any chance of seeing that old ring of mine again? The one I gave you.
-SCRIPT:MGFOTR_BILBO007	Oh... pity
+SCRIPT:MGFOTR_BILBO007	Oh... pity.
 SCRIPT:MGFOTR_BILBO008	Should like to have held it one last time.
 SCRIPT:MGFOTR_BILBO009	Bilbo: Oh! Well, here's a sight I have never seen before.
 SCRIPT:MGFOTR_BILBO012	My what a beautiful place
@@ -1179,8 +1153,8 @@ SCRIPT:MGFOTR_BOROMIR099	Word has been sent to the southern fiefs. Imrahil, Forl
 SCRIPT:MGFOTR_BOROMIR100	It will not.
 SCRIPT:MGFOTR_BOROMIR101	Does Aragorn ride with him?
 SCRIPT:MGFOTR_BOROMIR102	Ah, master Peregrin. There you are!
-SCRIPT:MGFOTR_BOROMIR103	My sword is yours Aragorn. Let us make our stand together.
-SCRIPT:MGFOTR_BOROMIR104	I will follow you my brother, my captain, my King.
+SCRIPT:MGFOTR_BOROMIR103	My sword is yours, Aragorn. Let us make our stand together.
+SCRIPT:MGFOTR_BOROMIR104	I will follow you, my brother, my captain, my King.
 SCRIPT:MGFOTR_BOROMIR105A	Sauron committed a great force to conquer Minas Tirith.
 SCRIPT:MGFOTR_BOROMIR105B	He may have been convinced that the White City harboured the One Ring, and that we might attempt to use it against him there.
 SCRIPT:MGFOTR_BOROMIR105C	For all his cunning, Sauron has underestimated our resilience to his corruption.
@@ -1335,7 +1309,7 @@ SCRIPT:MGFOTR_ELLADAN066	What have you found?
 SCRIPT:MGFOTR_ELLADAN068	Well done, my friends!
 SCRIPT:MGFOTR_ELLADAN070	Elladan: Come! Over here.
 SCRIPT:MGFOTR_ELLADAN072	Our blades are sharp, Elessar. We will fight with you to the end.
-SCRIPT:MGFOTR_ELLADAN073	May the stars guide us
+SCRIPT:MGFOTR_ELLADAN073	May the stars guide us.
 SCRIPT:MGFOTR_ELROHIR046	Elrohir: This foe is unlike any other!
 SCRIPT:MGFOTR_ELROHIR047	Fight with all your might!
 SCRIPT:MGFOTR_ELROHIR048	let nothing stand in our way!
@@ -1438,9 +1412,9 @@ SCRIPT:MGFOTR_FILI004	Don't get cocky now, brother!
 SCRIPT:MGFOTR_FILI005	Keep searching! They cannot be far from here.
 SCRIPT:MGFOTR_FORLONG001	I did not look to find you here, Mithrandir, but I am glad of it!
 SCRIPT:MGFOTR_FORLONG002	Forlong: Fight on, sons of Gondor!
-SCRIPT:MGFOTR_FRODO107	Frodo: Bilbo once told me... his part in this tale would end... that each of us must come and go in the telling
+SCRIPT:MGFOTR_FRODO107	Frodo: Bilbo once told me... his part in this tale would end... that each of us must come and go in the telling.
 SCRIPT:MGFOTR_FRODO108	Frodo: Bilbo's story was now over... there would be no more journeys for him... save one.
-SCRIPT:MGFOTR_FRODO109	Frodo: To the harbour Bilbo... the elves have accorded you a special honour.... a place on the last ship to leave Middle-Earth.
+SCRIPT:MGFOTR_FRODO109	Frodo: To the harbour, Bilbo... the elves have accorded you a special honour.... a place on the last ship to leave Middle-Earth.
 SCRIPT:MGFOTR_FRODO110	Sorry, Uncle... I'm afraid I lost it
 SCRIPT:MGFOTR_FRODO112	Your aid proved invaluable, Gildor Inglorion. Middle-earth owes you a great debt.
 SCRIPT:MGFOTR_FRODO114	Frodo: I must be careful. I cannot be spotted by these big orcs!
@@ -1750,13 +1724,13 @@ SCRIPT:MGFOTR_GIMLI098	Gimli: Something lingers over there!
 SCRIPT:MGFOTR_GIMLI099	Gimli: Undead beasts!?
 SCRIPT:MGFOTR_GIMLI100	Bring your ghoulish face to my axe!
 SCRIPT:MGFOTR_GIMLI101	The dead seem to grow stronger the deeper we go into this accursed mountain...
-SCRIPT:MGFOTR_GIMLI102	Gimli: What is she!
+SCRIPT:MGFOTR_GIMLI102	Gimli: What is she?
 SCRIPT:MGFOTR_GIMLI103	We must destroy the last of these shrines ere we are overwhelmed!
 SCRIPT:MGFOTR_GIMLI104	I'd like some rest myself! I don't mean to linger here any longer!
 SCRIPT:MGFOTR_GIMLI107	It's a doorway. How do we get through?
 SCRIPT:MGFOTR_GIMLI108	There's another door here.
 SCRIPT:MGFOTR_GIMLI109	Hmph! The right choice! What took you so long?
-SCRIPT:MGFOTR_GIMLI110	I'm with you lad! But keep the speeches short, eh?
+SCRIPT:MGFOTR_GIMLI110	I'm with you, lad! But keep the speeches short, eh?
 SCRIPT:MGFOTR_GIMLI111	Gimli: What is this place? This rock? I have never seen its like.
 SCRIPT:MGFOTR_GIMLI112	Gimli: It is a dangerous task...
 SCRIPT:MGFOTR_GIMLI113	Baruk Khazad!
@@ -1924,7 +1898,7 @@ SCRIPT:MGFOTR_HALBARAD056	Stand your ground, more are coming!
 SCRIPT:MGFOTR_HALBARAD057	Lord Angbor is in trouble!
 SCRIPT:MGFOTR_HALBARAD065	Halbarad: We cannot delay! The Prince of Dol Amroth is greatly outnumbered!
 SCRIPT:MGFOTR_HALBARAD081	Halbarad: Come, servants of Shadow! Face the doom your Master has made for you!
-SCRIPT:MGFOTR_HALDIR008	Even without his ring, Sauron's fell hordes will eventually overrun us all
+SCRIPT:MGFOTR_HALDIR008	Even without his ring, Sauron's fell hordes will eventually overrun us all.
 SCRIPT:MGFOTR_HALDIR009	There is no hope for us, but that which we have placed in others.
 SCRIPT:MGFOTR_HALDIR010	Look out, master Dwarf!
 SCRIPT:MGFOTR_HALDIR011	We must defeat them all!
@@ -1940,7 +1914,7 @@ SCRIPT:MGFOTR_HALDIR020	Flee or be slain where you stand!
 SCRIPT:MGFOTR_HALDIR021	Sauron has darkened their very hearts!
 SCRIPT:MGFOTR_HALDIR022	If we do not act quickly, all the free peoples shall share the grim fate of this city!
 SCRIPT:MGFOTR_HALDIR023	Aragorn, watch out!
-SCRIPT:MGFOTR_HALDIR033	The spirits of Men do not frighten me
+SCRIPT:MGFOTR_HALDIR033	The spirits of Men do not frighten me.
 SCRIPT:MGFOTR_HALDIR036	I will stand with you, Elessar.
 SCRIPT:MGFOTR_HALDIR037	Within you lies the hope of all free peoples, Aragorn.
 SCRIPT:MGFOTR_HALFORC001	Shire-rats! Get 'em!
@@ -2042,29 +2016,29 @@ SCRIPT:MGFOTR_KOD014	A dead end!
 SCRIPT:MGFOTR_KOD015	King of the Dead: Release us!
 SCRIPT:MGFOTR_KOD016	King of the Dead: You gave us your word!
 SCRIPT:MGFOTR_KOD017	A dead end!
-SCRIPT:MGFOTR_KOD018	Only a fool would seek an audience with the King of the Dead
+SCRIPT:MGFOTR_KOD018	Only a fool would seek an audience with the King of the Dead.
 SCRIPT:MGFOTR_KOD019	So you have found that foolish prince! You shall share in his fate!
 SCRIPT:MGFOTR_KOD020	The men of the mountain know no fear... no weariness...
-SCRIPT:MGFOTR_KOD021	They will not stop until all of you lie dead...before my throne
-SCRIPT:MGFOTR_KOD022	It appears your path is blocked
+SCRIPT:MGFOTR_KOD021	They will not stop until all of you lie dead...before my throne.
+SCRIPT:MGFOTR_KOD022	It appears your path is blocked.
 SCRIPT:MGFOTR_KOD023	Men of the mountain, fight for me!
 SCRIPT:MGFOTR_KOD024	The dead will be your undoing!
 SCRIPT:MGFOTR_KOD025	All light must fade!
-SCRIPT:MGFOTR_KOD026	Your life is forfeit
+SCRIPT:MGFOTR_KOD026	Your life is forfeit.
 SCRIPT:MGFOTR_KOD027	Even in death they obey me!
 SCRIPT:MGFOTR_KOD028	You will not find what you seek!
 SCRIPT:MGFOTR_KOD029	You will never leave this accursed place!
 SCRIPT:MGFOTR_KOD030	Your road leads to nowhere!
 SCRIPT:MGFOTR_KOD031	King of the Dead: To fulfil our oath and have peace.
 SCRIPT:MGFOTR_KOD032	King of the Dead: Stand, ye wrathful dead! Fight now, and earn the rest you crave!
-SCRIPT:MGFOTR_LEGOLAS060	Pale banners like shreds of cloud
-SCRIPT:MGFOTR_LEGOLAS061	..spears rise..
-SCRIPT:MGFOTR_LEGOLAS062	Like winter thickets through a shroud of mist
-SCRIPT:MGFOTR_LEGOLAS063	The dead are followingl
+SCRIPT:MGFOTR_LEGOLAS060	Pale banners like shreds of cloud.
+SCRIPT:MGFOTR_LEGOLAS061	...spears rise...
+SCRIPT:MGFOTR_LEGOLAS062	Like winter thickets through a shroud of mist.
+SCRIPT:MGFOTR_LEGOLAS063	The dead are following.
 SCRIPT:MGFOTR_LEGOLAS069	Memory lingers within these stones. Can you hear their slow lamentation?
 SCRIPT:MGFOTR_LEGOLAS073	Fear not Gimli, son of Gloin. It does not become you.
-SCRIPT:MGFOTR_LEGOLAS074	I do not fear the dead
-SCRIPT:MGFOTR_LEGOLAS075	This is a place of great evil
+SCRIPT:MGFOTR_LEGOLAS074	I do not fear the dead.
+SCRIPT:MGFOTR_LEGOLAS075	This is a place of great evil.
 SCRIPT:MGFOTR_LEGOLAS076	More spectres approach!
 SCRIPT:MGFOTR_LEGOLAS077	We must pass through this!
 SCRIPT:MGFOTR_LEGOLAS078	The spirits of the dead!
@@ -2106,7 +2080,7 @@ SCRIPT:MGFOTR_LIBRARIAN001A	Librarian: 'Fairy-tales of Lamedon', 'King Turambar'
 SCRIPT:MGFOTR_LIBRARIAN001B	Librarian: I would reward you, but doing a good deed is its own reward, wouldn't you agree?
 SCRIPT:MGFOTR_LIBRARIAN002	Notes, notes, notesâ€¦ so many notes!
 SCRIPT:MGFOTR_LIBRARIAN003	It's a tough job, but somebody has to do it.
-SCRIPT:MGFOTR_LOTHRANDIR014	Look out! It's collapsing
+SCRIPT:MGFOTR_LOTHRANDIR014	Look out! It's collapsing!
 SCRIPT:MGFOTR_LOTHRANDIR015	Something draws near...
 SCRIPT:MGFOTR_MARSHLORD001	Tethered Lord: You should not have come here.
 SCRIPT:MGFOTR_MARSHLORD002	Fools for kings... you will find no rest.
@@ -2125,7 +2099,7 @@ SCRIPT:MGFOTR_MASTERATARMS011	Iâ€™ve seen you do better!
 SCRIPT:MGFOTR_MASTERATARMS012	You must be faster!
 SCRIPT:MGFOTR_MASTERATARMS013	That's enough of that
 SCRIPT:MGFOTR_MASTERATARMS018	Go on. I will stay behind, to save all those that I can.
-SCRIPT:MGFOTR_MERRY033	I'll stand with you Aragorn!
+SCRIPT:MGFOTR_MERRY033	I'll stand with you, Aragorn!
 SCRIPT:MGFOTR_MERRY034	For Frodo and Sam!
 SCRIPT:MGFOTR_MERRY035	Have they all left?
 SCRIPT:MGFOTR_MERRY037	It's lucky that the tomb wasn't crushed by this massive rock when it fell.
@@ -2173,13 +2147,13 @@ SCRIPT:MGFOTR_MOG006	To me! Cut them down!
 SCRIPT:MGFOTR_MOUNTEDSCOUT000	Scout: My King! The Enemy is near! The forest burns!
 SCRIPT:MGFOTR_MOUTH012	What chance do you think you have? The Dark Lord has not yet begun to unleash his full might.
 SCRIPT:MGFOTR_MOUTH013	There is no victory to be gained for you. You are all going to die.
-SCRIPT:MGFOTR_MOUTH014	My Lord is merciful, you can still save yourself
-SCRIPT:MGFOTR_MOUTH015	Foolish! Your fate is sealed
-SCRIPT:MGFOTR_MOUTH016	None shall remember your name
-SCRIPT:MGFOTR_MOUTH017	A broken sword, and a broken line
+SCRIPT:MGFOTR_MOUTH014	My Lord is merciful, you can still save yourself.
+SCRIPT:MGFOTR_MOUTH015	Foolish! Your fate is sealed.
+SCRIPT:MGFOTR_MOUTH016	None shall remember your name.
+SCRIPT:MGFOTR_MOUTH017	A broken sword, and a broken line.
 SCRIPT:MGFOTR_MOUTH018	My Master shall reward me greatly for this!
 SCRIPT:MGFOTR_MOUTH019	Your halfling fought better!
-SCRIPT:MGFOTR_MOUTH020	I am an Emissary! How dare you assault me!
+SCRIPT:MGFOTR_MOUTH020	I am an Emissary! How dare you assault me?
 SCRIPT:MGFOTR_MOUTH021	Guards... take care of him.
 SCRIPT:MGFOTR_MOUTH022	My guards will be more than enough.
 SCRIPT:MGFOTR_MOUTH023	Do you think you stand a chance against my guards?
@@ -2239,7 +2213,7 @@ SCRIPT:MGFOTR_ORC040	Stay back!
 SCRIPT:MGFOTR_ORC041	It's coming down!
 SCRIPT:MGFOTR_ORC042	Careful, we're light on fighters and there's more Uruks ahead! There's got to be more orcs around here!
 SCRIPT:MGFOTR_ORC043	We've left some of the boys back there quarrelling with those Uruks! We should go back and get them!
-SCRIPT:MGFOTR_ORC044	Careful! There's a troll behind that gate. It'll attack us if its set free!
+SCRIPT:MGFOTR_ORC044	Careful! There's a troll behind that gate. It'll attack us if it's set free!
 SCRIPT:MGFOTR_ORC045	Release that troll, and it'll run rampant!
 SCRIPT:MGFOTR_ORC046	Argh! What are you!
 SCRIPT:MGFOTR_ORC047	Come here you!
@@ -2381,7 +2355,7 @@ SCRIPT:MGFOTR_PIPPIN092	Pippin: I have a large head for a Hobbit, but it looks l
 SCRIPT:MGFOTR_PIPPIN093	Pippin: Thank you. But you know that I'm not really a prince, right?
 SCRIPT:MGFOTR_PIPPIN094	Pippin: Boromir... Thank you again for what you did for us. For a long time I thought you had fallen.. Seeing you alive makes me think there is still hope for us.
 SCRIPT:MGFOTR_PIPPIN095	Pippin: You know of Halflings?
-SCRIPT:MGFOTR_PIPPIN096	An apple! I should give it to Shadowfax
+SCRIPT:MGFOTR_PIPPIN096	An apple! I should give it to Shadowfax.
 SCRIPT:MGFOTR_PIPPIN097	Here is the clean linen Ioreth has asked me to retrieve.
 SCRIPT:MGFOTR_PIPPIN098	That must be the spyglass the cartographers are looking for. I should take it back to them.
 SCRIPT:MGFOTR_PIPPIN099	Here, my lord - it's not much, but it's the finest apple from the city markets I could find.
@@ -2414,7 +2388,7 @@ SCRIPT:MGFOTR_PIPPIN131	I bet I could distract the beacon guard with this...
 SCRIPT:MGFOTR_PIPPIN132	Oh, thank you. Very kind. Might warm up some old bones with this!
 SCRIPT:MGFOTR_PIPPIN133	Nice to meet you sir. If I may ask, what does a warden of the keys do?
 SCRIPT:MGFOTR_PIPPIN134	Sounds like an important job.
-SCRIPT:MGFOTR_PIPPIN137	Good one!.. wait, really?!
+SCRIPT:MGFOTR_PIPPIN137	Good one! Wait, really?!
 SCRIPT:MGFOTR_PIPPIN138	We must be brave for our friends!
 SCRIPT:MGFOTR_PIPPIN139	I wonder if a Took has ever walked these paths before...
 SCRIPT:MGFOTR_PIPPIN144	Look out!
@@ -2710,7 +2684,7 @@ SCRIPT:MGFOTR_SHIRRIF007	The Chief's set up at Bag End. He's filled the Party Fi
 SCRIPT:MGFOTR_SHIRRIF008	Huh? No, not Bill. The Chief's some outsider. Came buying land and stores little by little, and before long his big folk were giving orders all across the Shire.
 SCRIPT:MGFOTR_SHIRRIF009	Aye... well. Things are different now, Mr. Frodo. That was before the Rules.
 SCRIPT:MGFOTR_SPIDER007	It stings! Stings! Arrgh!
-SCRIPT:MGFOTR_STORYSHRINE1A	Sage: I remember when the Sea-kings came... Mighty they were, clad in bright armour, carrying long, shining swords..
+SCRIPT:MGFOTR_STORYSHRINE1A	Sage: I remember when the Sea-kings came... Mighty they were, clad in bright armour, carrying long, shining swords.
 SCRIPT:MGFOTR_STORYSHRINE1B	Sage: In the face of this overwhelming glory an oath was sworn... to swear off the Dark One, . and to aid the King of Gondor in his time of need...
 SCRIPT:MGFOTR_STORYSHRINE2A	Sage: Some were glad to be rid of the Dark One's influence, and welcomed back the faith of our forebears...
 SCRIPT:MGFOTR_STORYSHRINE2B	Sage: But for others worship of the Dark One was not so easily cast aside, for their power was built upon it...
@@ -2718,7 +2692,7 @@ SCRIPT:MGFOTR_STORYSHRINE3A	Sage: Our King, whose name has been forgotten, soon 
 SCRIPT:MGFOTR_STORYSHRINE3B	Sage: In the hour of need, when the world shook beneath the marching of great hosts, our King refused the call...
 SCRIPT:MGFOTR_STORYSHRINE4A	Sage: When the Great Host crossed through our lands, we feared their wrath, sure to be delivered without mercy.
 SCRIPT:MGFOTR_STORYSHRINE4B	Sage: But instead, Isildur sought out our King, and said unto him: "Thou shalt be the last king. . And if the West prove mightier than thy Black Master...
-SCRIPT:MGFOTR_STORYSHRINE4C	Sage: ..this curse I lay upon thee and thy folk: to rest never until your oath is fulfilled. . For this war will last through years uncounted, and you shall be summoned once again ere the end.
+SCRIPT:MGFOTR_STORYSHRINE4C	Sage: ...this curse I lay upon thee and thy folk: to rest never until your oath is fulfilled. . For this war will last through years uncounted, and you shall be summoned once again ere the end.
 SCRIPT:MGFOTR_STORYSHRINE5A	Sage: Convinced of the Dark One's victory, we awaited the inevitable. Months turned into years, . until nigh a decade later, word of the Dark One's defeat at long last reached our ears.
 SCRIPT:MGFOTR_STORYSHRINE5B	Sage: Despair fell upon our people. We sought refuge inside the mountain, rarely leaving it, . for we feared the vengeance of Gondor.
 SCRIPT:MGFOTR_STORYSHRINE5C	Sage: It was during that dark time that the truth of Isildur's curse first became apparent...
@@ -2861,7 +2835,7 @@ SCRIPT:MGFOTR_THRANDUIL022	Come, let us march upon their camp and root out this 
 SCRIPT:MGFOTR_THRANDUIL023	Your time has come, servant of darkness!
 SCRIPT:MGFOTR_THRANDUIL024	Stand fast! Do not give in to fear!
 SCRIPT:MGFOTR_THRANDUIL025	Thranduil: It cannot be...
-SCRIPT:MGFOTR_THRANDUIL026	Thranduil: We cannot fall back. Elves ready yourselves, we kill it here!
+SCRIPT:MGFOTR_THRANDUIL026	Thranduil: We cannot fall back. Elves, ready yourselves, we kill it here!
 SCRIPT:MGFOTR_THRANDUIL027	We will not cower to this evil! Here we make our final stand!
 SCRIPT:MGFOTR_THRANDUIL028	Thranduil: I do not possess the power to bring that place to ruin. Its evil is too great...
 SCRIPT:MGFOTR_THRANDUIL029	Thranduil: Our sentinels report the Enemy is preparing their assault.
@@ -2965,8 +2939,8 @@ SCRIPT:MGHOB_BILBO066	That's Nori. Safe and sound. Well, soon to be.
 SCRIPT:MGHOB_BILBO067	Thorin! Come, help me get him out!
 SCRIPT:MGHOB_BILBO069	Over here, it's Oin!
 SCRIPT:MGMINAS_WITC001	Witch-king: You fool, no man can kill me! Die now!
-SCRIPT:MGMINAS_WITC002	Witch-king: Do not come between the Nazgul and his prey
-SCRIPT:MGMINAS_WITC003	Witch-king: Feast on his flesh
+SCRIPT:MGMINAS_WITC002	Witch-king: Do not come between the Nazgul and his prey.
+SCRIPT:MGMINAS_WITC003	Witch-king: Feast on his flesh.
 SCRIPT:MGMORIA_GANDALF032	Gandalf: Hurry!
 SCRIPT:MGMORIA_MERRY005	Watch out!
 SCRIPT:MGNFOTR_BILBO001	Bilbo: The day of the party is here... I just need to check on a few things...
@@ -3151,9 +3125,9 @@ SCRIPT:MGROTK_GIMLI025	Dwarves would never build such flimsy things!
 SCRIPT:MGROTK_GIMLI029	It's no wonder none survive these paths!
 SCRIPT:MGROTK_KOD009	None return from my mountain!
 SCRIPT:MGROTK_LEGOLAS013	Legolas: We must find a way across here quickly.
-SCRIPT:MGROTK_MERRY009	Merry: Lady I won't leave you!
+SCRIPT:MGROTK_MERRY009	Merry: Lady, I won't leave you!
 SCRIPT:MGROTK_SAM006	We did it!
-SCRIPT:MGROTK_SAM048	Sam: Don't worry Mr Frodo.
+SCRIPT:MGROTK_SAM048	Sam: Don't worry, Mr Frodo.
 SCRIPT:MGROTK_SAM049	Sam: I haven't forgot you.
 SCRIPT:MGROTK_SAM052	I'm going to have to find a way into that tower.
 SCRIPT:MGROTK_VAHRUS01	We will not stop ere this mountain is taken!

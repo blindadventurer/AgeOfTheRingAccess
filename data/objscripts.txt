@@ -6842,7 +6842,6 @@ O SCRIPT:Objective06_BeaconsB = Objetive 06B - Complete
 O SCRIPT:BonusObjective01_Beacons = Bonus Objetive 01 - Complete
 O SCRIPT:BonusObjective02_Beacons = Bonus Objetive 02 - Complete
 O SCRIPT:BonusObjective03_Beacons = Bonus Objetive 03 - Complete
-O SCRIPT:BonusObjective04_Beacons = Bonus Objetive 03 - Complete
 O SCRIPT:BonusObjective05_Beacons = Bonus Objetive 05 - Complete
 O SCRIPT:BonusObjective06_Beacons = Bonus Objetive 06 - Complete
 O SCRIPT:BonusObjective07_Beacons = Bonus Objetive 07 - Complete
@@ -12522,7 +12521,7 @@ W timer H-HOUR = Assemble Transports Start
 O SCRIPT:OBJECTIVE_SPELorien_01 = Mission Objective 1 Complete
 O SCRIPT:OBJECTIVE_SPELorien_02 = Mission Objective 2 Complete
 O SCRIPT:OBJECTIVE_SPELorien_03 = Mission Objective 3 Complete
-O SCRIPT:OBJECTIVE_SPELorien_04 = Mission Objective 4 Complete
+O SCRIPT:OBJECTIVE_SPELorien_04 = Bonus Objective 1 Complete|Mission Objective 4 Complete
 O SCRIPT:OBJECTIVE_SPELorien_05 = Mission Objective 5 Complete
 O SCRIPT:OBJECTIVE_SPELorien_06 = Mission Objective 6 Complete
 O SCRIPT:OBJECTIVE_SPELorien_08 = Mission Objective 8 Complete
@@ -12563,17 +12562,29 @@ C 0 0 0 timer Timer - Transfer Giant 03|||
 C 0 1 0 text |||разбить отряд: Giant Defense Team 03
 S Mission Objective 1 Complete | once
 C 0 0 0 text |||
+C 0 1 0 text |||
 C 1 0 0 text |||
+C 1 1 0 text |||
 C 2 0 0 text |||
+C 2 1 0 text |||
 C 3 0 0 text |||
+C 3 1 0 text |||
 C 4 0 0 text |||
+C 4 1 0 text |||
 C 5 0 0 text |||
+C 5 1 0 text |||
 C 6 0 0 text |||
+C 6 1 0 text |||
 C 7 0 0 text |||
+C 7 1 0 text |||
 C 8 0 0 text |||
+C 8 1 0 text |||
 C 9 0 0 text |||
+C 9 1 0 text |||
 C 10 0 0 text |||
+C 10 1 0 text |||
 C 11 0 0 text |||
+C 11 1 0 text |||
 S Mission Objective 2 Complete
 C 0 0 0 text |||
 S Mission Objective 3 Complete
@@ -12859,7 +12870,7 @@ S Release Drakes D | once
 C 0 0 0 text |||уничтожить: Gate D1
 C 1 0 0 text |||уничтожить: Gate D2
 S StartOutro
-C 0 0 0 area FinalDragonDropoff|||дойти до места «Final Dragon Dropoff» (войска)
+C 0 0 0 area FinalDragonDropoff|||дойти до места «Final Dragon Dropoff»
 W flag DESTROYEDMINE1 = DM1_reward
 W flag DESTROYEDMINE2 = DM2_reward
 W flag DESTROYEDMINE3 = DM3_reward
@@ -13198,9 +13209,10 @@ O SCRIPT:OBJECTIVE_G03_B02 = Setup - Bonus Objective 02 Complete
 O SCRIPT:OBJECTIVE_G03_B03 = Setup - Bonus Objective 03 Complete
 S Dunedain Camp - Rescued | once
 C 0 0 0 text |||разбить отряд врагов
+C 0 1 0 area Area - Dunedain Camp|||дойти до места «Dunedain Camp» (войска)
 S Encampment - Complete | once
 C 0 0 0 text |||
-S Setup - Bonus Objective 01 Complete | once
+S Setup - Bonus Objective 01 Complete
 C 0 0 0 text |||уничтожить: Ettenmoors - Mineshaft 01
 C 0 1 0 text |||уничтожить: Ettenmoors - Mineshaft 01
 C 0 2 0 text |||уничтожить: Ettenmoors - Mineshaft 03
@@ -13211,7 +13223,7 @@ C 0 6 0 text |||уничтожить: Ettenmoors - Mineshaft 08
 C 0 7 0 text |||уничтожить: Approach - Mineshaft
 S Setup - Bonus Objective 02 Complete | once
 C 0 0 0 text |||уничтожить: Drum
-S Setup - Bonus Objective 03 Complete | once
+S Setup - Bonus Objective 03 Complete
 C 0 0 0 text |||уничтожить: Ettenmoors - Tower 01
 C 0 1 0 text |||уничтожить: Ettenmoors - Tower 02
 S Setup - Objective 01 Complete | once
@@ -13227,6 +13239,7 @@ C 0 0 0 text |||уничтожить: Goblin Camp - Fortress
 C 1 0 0 text |||ранить: Goblin Camp - Fortress
 W flag FLAG - DUNEDAIN CAMP SAVED = Dunedain Camp - Rescued
 W flag FLAG - ENCAMPMENT - COMPLETE = Encampment - Complete
+A AREA - DUNEDAIN CAMP = 3531 3575 318
 A AREA - ETTENMOORS = 1850 2111 3027
 G AREA - ENCAMPMENT APPROACH = Encampment - Complete
 
@@ -13314,10 +13327,16 @@ W timer SETUP - BONUS OBJECTIVE 2 = Audio - Officer - We must contest this threa
 G AREA - GREY HAVENS DOCKS = Setup - Objective 01 Complete
 
 [map sp good high pass]
-O SCRIPT:OBJECTIVE_G02_01 = Victory Condition (OVERRIDE ME)
-O SCRIPT:OBJECTIVE_G02_03 = Objectives - Goblin Camp Complete
-O SCRIPT:OBJECTIVE_G02_02 = Objectives - Sons of Elrond Complete
-O SCRIPT:OBJECTIVE_G02_04 = Objectives - Dragon Complete
+O SCRIPT:OBJECTIVE_G02_01 = Victory Condition (OVERRIDE ME)|Base Building - Complete
+O SCRIPT:OBJECTIVE_G02_01A = Objectives - Goblin Camp Complete
+O SCRIPT:OBJECTIVE_G02_01B = Objectives - Sons of Elrond Complete
+O SCRIPT:OBJECTIVE_G02_01C = Objectives - Dragon Complete
+S Base Building - Complete | once
+C 0 0 0 timer Base Building - Complete Trigger|||
+S Base Building - Complete Trigger | once
+C 0 0 0 text |||
+C 0 1 0 text |||
+C 0 2 0 text |||
 S Goblin Camp - Dragon Spawn | once
 C 0 0 0 area Area - Watcher|||дойти до места «Watcher» (войска)
 C 1 0 0 flag Flag - Debug - Dragon||1|
@@ -13332,8 +13351,11 @@ S Sons of Elrond - Complete | once
 C 0 0 0 text |||разбить отряд врагов
 S Victory Condition (OVERRIDE ME) | once
 C 0 0 0 counter Objectives - Complete|3|3|
-W counter OBJECTIVES - COMPLETE = Objectives - Goblin Camp Complete|Objectives - Sons of Elrond Complete|Objectives - Dragon Complete
+C 0 1 0 flag Flag - Goblin Camp Complete||1|
+W counter OBJECTIVES - COMPLETE = Objectives - Goblin Camp Complete|Objectives - Sons of Elrond Complete|Objectives - Dragon Complete|Base Building - Complete
+W flag FLAG - GOBLIN CAMP COMPLETE = Objectives - Goblin Camp Complete
 W flag FLAG - SONS OF ELROND COMPLETE = Sons of Elrond - Complete
+W timer BASE BUILDING - COMPLETE TRIGGER = Base Building - Complete Trigger
 W timer OBJECTIVES - DRAGON = Goblin Camp - Dragon Spawn
 A AREA - WATCHER = 3370 3373 788
 

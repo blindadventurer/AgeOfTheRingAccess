@@ -230,10 +230,8 @@ RIVENDELLFORTRESSCITADEL | Fort02 | проигрыш: Audio - Elf - We have fail
 
 [map sp evil lorien]
 ELVENGALADRIELLORIEN | Galadriel | должен уцелеть: Celeborn Killed - Galadriel's Response
-GULDURKHAMUL | BlackRider2 | проигрыш: Lose Condition (OVERRIDE ME)
 LOTHLORIENTREEHOUSE1 | Treehouse 01 | должен уцелеть: Radar Ping Treehouse 1
-MORDORAKHORAHIL | BlackRider1 | проигрыш: Lose Condition (OVERRIDE ME)
-MORDORMOUTHOFSAURON | Mouth of Sauron | проигрыш: Lose Condition (OVERRIDE ME)
+MORDORMOUTHOFSAURON | Mouth of Sauron | должен уцелеть: Objective 9 Dialogue
 
 [map sp evil mirkwood]
 GONDORCAMPKEEP | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
@@ -246,6 +244,7 @@ GULDURKRIMPUL | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
 GULDURORCARCHERHORDE | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
 GULDURORCPIKEMANHORDE | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
 GULDURPORTER | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
+GULDURRUINOUSTOWER | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
 GULDURSAENATHRA | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
 INGAMEMARKER | Glowy 01 | должен уцелеть: Tower 01 Spotlight Disable
 MORDORMOUTHOFSAURONCALVALRY | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
@@ -254,13 +253,7 @@ MORDORMOUTHOFSAURONCALVALRY | teamPlayer_2 | проигрыш: Lose Condition (O
 CAMPAIGNARWEN | Arwen | должен уцелеть: Arwen moves on teh scene 
 ELVENELROND | Elrond | должен уцелеть: Elrond moves on teh scene SUNFLARE!
 FELLOWSHIPGIMLI | Gimli | должен уцелеть: Gimli Leap
-GOBLINARCHERHORDE | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
-GOBLINFIGHTERHORDE | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
-GONDORCAMPKEEP | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
 GONDORGANDALFWHITE | Gandalf | должен уцелеть: Gandalf lightning storm
-WILDFORTRESS | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
-WILDMOUNTAINORCBRUTEHORDE | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
-WILDPORTER | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
 
 [map sp evil shire]
 GONDORWELL | IIM - Area 4 - Statue | должен уцелеть: IIM - Statue - Ranger Attack A - A
@@ -278,41 +271,19 @@ WILDPORTER | teamPlayer_2 | проигрыш: Lose Condition (OVERRIDE ME)
 
 [map sp good blue mountains]
 DWARFBARRACKS | ID - Dwarven Barracks | должен уцелеть: IW - Dragon Strike - Dwarven Base - Barracks Exits?
-DWARVENGLOIN | Gloin | проигрыш: Lose Condition (OVERRIDE ME)
-DWARVENHADHOD | Hadhod | проигрыш: Lose Condition (OVERRIDE ME)
 DWARVENMINESHAFT | ID - Dwarven Mineshaft | должен уцелеть: IW - Dragon Strike - Dwarven Base - Mineshaft Exists
 DWARVENWELL | ID - Dwarven Hearth | должен уцелеть: IW - Dragon Strike - Dwarven Base - Hearth Exists?
-ELVENGLORFINDEL | Glorfindel | проигрыш: Lose Condition (OVERRIDE ME)
 WILDMINESHAFT | IIIW - Throne Room - Mineshaft - A | должен уцелеть: IIW - Spiders - Throne Room - Spawn - A
 
 [map sp good dol guldur]
 DOLGOLDURCASTLE | Castle - Keep | должен уцелеть: Castle - Build On
 DOLGOLDURPRISON | Dol Guldur Prison | должен уцелеть: DG - Audio - Elf - Destroy the prison!
-DWARVENGLOIN | Erebor_Gloin | проигрыш: Lose Condition (OVERRIDE ME)
-DWARVENKINGDAIN | Erebor_Dain | проигрыш: Lose Condition (OVERRIDE ME)
-DWARVENTHORINSTONEHELM | Erebor_Thorin | проигрыш: Lose Condition (OVERRIDE ME)
-ELVENCELEBORN | Lorien_Celeborn | проигрыш: Lose Condition (OVERRIDE ME)
 ELVENELROND | Lorien_Elrond | должен уцелеть: DG Counter - Audio - Elrond - We must now stand firm! 
-ELVENGALADRIELLORIEN | Lorien_Galadriel | проигрыш: Lose Condition (OVERRIDE ME)
-ELVENGLORFINDEL | Erebor_Glorfindel | проигрыш: Lose Condition (OVERRIDE ME)
-MIRKWOODFEREN | Mirkwood_Feren | проигрыш: Lose Condition (OVERRIDE ME)
-MIRKWOODGRIMBEORN | Mirkwood_Grimbeorn | проигрыш: Lose Condition (OVERRIDE ME)
-MIRKWOODTAURIEL | Mirkwood_Tauriel | проигрыш: Lose Condition (OVERRIDE ME)
-MIRKWOODTHRANDUIL | Mirkwood_Thranduil | проигрыш: Lose Condition (OVERRIDE ME)
 SIGNALFIRE | Outer_Signal_Fire_North | должен уцелеть: Objective 1 Complete
 
 [map sp good erebor]
-CAMPAIGNBOFURBFME2 | Bofur | проигрыш: Lose Condition (OVERRIDE ME)
-DWARVENBRAND | ID - Brand | проигрыш: Lose Condition (OVERRIDE ME)
-DWARVENDWALIN_TANK | Dwalin | проигрыш: Lose Condition (OVERRIDE ME)
-DWARVENGLOIN | Gloin | проигрыш: Lose Condition (OVERRIDE ME)
-DWARVENHADHOD | Hadhod | проигрыш: Lose Condition (OVERRIDE ME)
-DWARVENKINGDAIN | ID - Dain | проигрыш: Lose Condition (OVERRIDE ME)
-DWARVENTHORINSTONEHELM | Throrin | проигрыш: Lose Condition (OVERRIDE ME)
-ELVENGLORFINDEL | Glorfindel | проигрыш: Lose Condition (OVERRIDE ME)
 EREBORGATEDOORS | Erebor Gate | должен уцелеть: If the gate is close i should smash it
 EREBORTHRONE | Throne of Erebor | проигрыш: Lose Condition (OVERRIDE ME)
-MIRKWOODTHRANDUIL | Thranduil | проигрыш: Lose Condition (OVERRIDE ME)
 MORDORFELLBEAST | Witchking | должен уцелеть: Witchking strut
 MORDORMOUTHOFSAURON | Mouth of Sauron | должен уцелеть: Grant Mouth XP
 
@@ -323,21 +294,10 @@ TROLLDRUM | Drum | должен уцелеть: Drum - Giants Spawn
 WILDSNOWTROLL | Drum - Drummer Troll | должен уцелеть: Drum - Drum Destroyed
 
 [map sp good grey havens]
-DWARVENGLOIN | Gloin | проигрыш: Lose Condition (OVERRIDE ME)
-ELVENCIRDANDEFAULT | Cirdan | проигрыш: Lose Condition (OVERRIDE ME)
-ELVENGLORFINDEL | Glorfindel | проигрыш: Lose Condition (OVERRIDE ME)
 MORDORTAVERN | Tavern | должен уцелеть: Corsair - Attackers Spawn
 
 [map sp good high pass]
-DWARVENGLOIN | Gloin | проигрыш: Lose Condition (OVERRIDE ME)
-ELVENELLADAN | Elladan | проигрыш: Lose Condition (OVERRIDE ME)
-ELVENELROHIR | Elrohir | проигрыш: Lose Condition (OVERRIDE ME)
-ELVENGLORFINDEL | Glorfindel | проигрыш: Lose Condition (OVERRIDE ME)
 WILDMINESHAFT | High Pass - Mineshaft A | должен уцелеть: High Pass - Harass Spawn 01
 
 [map sp good rivendell]
-CAMPAIGNARWEN | Arwen | проигрыш: Lose Condition (OVERRIDE ME)
-DWARVENGLOIN | Gloin | проигрыш: Lose Condition (OVERRIDE ME)
-ELVENELROND | Elrond | проигрыш: Lose Condition (OVERRIDE ME)
-ELVENGLORFINDEL | Glorfindel | проигрыш: Lose Condition (OVERRIDE ME)
 RIVELHOUSE | House of Elrond | проигрыш: House of Elrond Loss

@@ -4,12 +4,11 @@
 
 English version below.
 
-## Важно: версия игры
+## Версия игры
 
-- Мод проверен на Age of the Ring 10.0.2.
-- 16 декабря 2026 вышла версия 10.1, сейчас на сайте игры 10.1.1. В ней разработчики заменили исполняемый файл игры, в который встраивается мод. На 10.1 и новее мод ещё не перенесён и не проверен, скорее всего он не загрузится.
-- Официальный установщик скачивает уже 10.1, а лаунчер предлагает обновить 10.0.2 перед запуском.
-- Следите за разделом [Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases): версия мода для новой игры появится там.
+- Мод работает с Age of the Ring 10.1.1, её сейчас даёт официальный установщик вместе с обновлением в лаунчере. Место установки прежнее, папка rotwk.
+- На 10.1.1 проверены в игре запуск, меню и схватка: сканер, выделение, стройка, режим команд.
+- Кампания и «Война Кольца» проверены в игре на прошлой версии, 10.0.2. На 10.1.1 они в игре ещё не проверены. Подсказки миссий в версии мода 0.2.0 составлены по картам 10.0.2, поэтому в нескольких миссиях могут расходиться с новыми заданиями.
 
 ## Ссылки для скачивания
 
@@ -46,8 +45,6 @@ English version below.
 - Сетевая игра не проверялась.
 
 ## Установка
-
-Для Age of the Ring 10.0.2:
 
 1. Скачайте архив AotRAccess из раздела [Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases).
 2. Закройте игру.
@@ -173,12 +170,11 @@ Age of the Ring принадлежит команде Age of the Ring. «Бит�
 
 An accessibility mod for Age of the Ring: blind players play the Lord of the Rings strategy game with a screen reader and a keyboard, without a mouse.
 
-## Important: game version
+## Game version
 
-- The mod is proven on Age of the Ring 10.0.2.
-- Version 10.1 came out on 16 December 2026; the site now has 10.1.1. It replaced the game executable the mod hooks into. The mod has not been ported to or tested on 10.1 and newer; most likely it will not load there.
-- The official installer already gives you 10.1, and the launcher asks to update 10.0.2 before it starts the game.
-- Watch [Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases) for a build for the new game version.
+- The mod works with Age of the Ring 10.1.1, which the official installer and the launcher's update give you now. It still goes into the rotwk folder.
+- Tested in play on 10.1.1: start, menus and skirmish (scanner, selection, building, command mode).
+- The campaign and War of the Ring were tested in play on the previous version, 10.0.2. They have not been tested in play on 10.1.1 yet. The mission hints in mod version 0.2.0 were made from the 10.0.2 maps, so in a few missions they may not match the new objectives.
 
 ## Downloads
 
@@ -214,8 +210,6 @@ An accessibility mod for Age of the Ring: blind players play the Lord of the Rin
 - Online play is not tested.
 
 ## Install
-
-For Age of the Ring 10.0.2:
 
 1. Download the AotRAccess archive from [Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases) and close the game.
 2. Find the game folder with the rotwk folder inside, for example F:\games\AgeoftheRing\rotwk.
