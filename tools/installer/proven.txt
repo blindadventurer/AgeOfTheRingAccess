@@ -1,0 +1,4 @@
+# rotwk\game.dat (SHA-256) and the Age of the Ring version of each engine the mod and its mission
+# data were proven on, oldest first. make_release.ps1 puts this file into the release; the
+# installer says so when the player's engine is another one. Add a line after each checked update.
+17f0c8458c467260da69e2a49be70ce5e24c93f71d5bff4476a06e1f498dc0b4 10.1.1

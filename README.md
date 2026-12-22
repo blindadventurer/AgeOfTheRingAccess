@@ -46,18 +46,25 @@ English version below.
 
 ## Установка
 
-1. Скачайте архив AotRAccess из раздела [Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases).
+1. Скачайте AotRAccess-Setup.exe из раздела [Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases) и закройте игру.
+2. Запустите его. Windows может предупредить о неизвестном издателе: выберите «Подробнее», затем «Выполнить в любом случае». Согласитесь на права администратора: они нужны для записи в папку игры.
+3. Установщик сам найдёт игру и предложит установить мод. Нажмите Enter: он скачает последнюю версию и поставит её.
+4. Запустите игру через лаунчер Age of the Ring. При запуске вы услышите «AotR Access загружен».
+
+Запустите тот же файл ещё раз, чтобы обновить мод, удалить его или собрать журналы. Если после обновления игры мод молчит, тоже запустите установщик ещё раз.
+
+### Установка вручную
+
+1. Скачайте архив AotRAccess из раздела Releases.
 2. Закройте игру.
 3. Найдите папку игры. В ней есть папка rotwk, например: F:\games\AgeoftheRing\rotwk.
 4. Распакуйте архив прямо в папку rotwk. В ней появятся файл winmm.dll и папка scripts. Если ставите поверх старой версии мода, согласитесь на замену файлов.
 5. Запустите игру через лаунчер Age of the Ring.
 6. При запуске вы услышите «AotR Access загружен».
 
-Если после обновления игры мод молчит, проверьте, на месте ли winmm.dll и папка scripts.
-
 ## Удаление
 
-Удалите из папки rotwk файл winmm.dll, файл scripts\AotRAccess.asi и папку scripts\AotRAccess.
+Запустите AotRAccess-Setup.exe и выберите «Удалить мод». Вручную: удалите из папки rotwk файл winmm.dll, файл scripts\AotRAccess.asi и папку scripts\AotRAccess.
 
 ## Клавиши
 
@@ -145,16 +152,23 @@ English version below.
 - Ctrl+Shift+F9: меню тренировки. Page Down — пункты, End — применить.
 - Ctrl+Shift+F7 дважды: перенести выделенных к объекту сканера, если герой застрял.
 
-## Журнал
+## Как сообщить об ошибке
 
-Мод пишет журнал в rotwk\scripts\AotRAccess.log. Приложите его к сообщению об ошибке.
+1. Запустите AotRAccess-Setup.exe и выберите «Собрать журналы для сообщения об ошибке». Игру закрывать не обязательно.
+2. В папке «Загрузки» появится один zip-файл: журнал мода, журналы лаунчера и игры, последние дампы вылетов, версии игры и мода. Он сразу копируется, поэтому в чате или письме достаточно нажать Ctrl+V.
+3. Напишите, что вы делали и что пошло не так, и пришлите файл нам или приложите его во вкладке [Issues](https://github.com/blindadventurer/AgeOfTheRingAccess/issues).
+
+Установщик сам ничего не отправляет. Имя пользователя Windows в текстовых файлах скрыто, но в дампах вылетов оно может встретиться. Сохранения в файл не входят.
+
+Журнал самого мода лежит в rotwk\scripts\AotRAccess.log.
 
 ## Сборка из исходников
 
 - Нужен Visual Studio с инструментами C++ для x86.
 - build.ps1 собирает загрузчик build\AotRAccess.asi и ядро build\AotRAccessCore.dll.
+- tools\installer: исходник установщика, его сборка и проверка.
 - deploy.ps1 собирает и копирует мод в игру. Путь к игре записан в начале файла.
-- make_release.ps1 -Version X собирает архив релиза в папку release.
+- make_release.ps1 -Version X собирает архив релиза и установщик в папку release.
 - Папка tools: скрипты на Python, которые читают карты и файлы игры и готовят данные в папке data.
 - NOTEBOOK.md: рабочий журнал проекта. В нём есть спойлеры.
 
@@ -211,14 +225,23 @@ An accessibility mod for Age of the Ring: blind players play the Lord of the Rin
 
 ## Install
 
-1. Download the AotRAccess archive from [Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases) and close the game.
+1. Download AotRAccess-Setup.exe from [Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases) and close the game.
+2. Run it. If Windows warns about an unknown publisher, choose More info, then Run anyway, and allow administrator rights (it writes into the game folder).
+3. It finds the game and offers to install the mod; press Enter and it downloads the newest version.
+4. Start the game through the Age of the Ring launcher. You hear "AotR Access загружен" at start.
+
+Run the same file again to update or remove the mod or to collect the logs, and also when the mod falls silent after a game update.
+
+By hand:
+
+1. Download the AotRAccess archive from Releases and close the game.
 2. Find the game folder with the rotwk folder inside, for example F:\games\AgeoftheRing\rotwk.
 3. Extract the archive straight into rotwk: winmm.dll and a scripts folder appear there. Over an older version of the mod, agree to replace the files.
 4. Start the game through the Age of the Ring launcher. You hear "AotR Access загружен" at start.
 
 ## Uninstall
 
-Delete winmm.dll, scripts\AotRAccess.asi and the scripts\AotRAccess folder from rotwk.
+Run AotRAccess-Setup.exe and choose Remove the mod, or delete winmm.dll, scripts\AotRAccess.asi and the scripts\AotRAccess folder from rotwk.
 
 ## Main keys (US layout)
 
@@ -234,13 +257,13 @@ Delete winmm.dll, scripts\AotRAccess.asi and the scripts\AotRAccess folder from 
 - War of the Ring map: comma: assistant, Shift+End: treasury and turn, Ctrl+End: end the turn.
 - Ctrl+Shift+F9: training menu.
 
-## Log
+## Bug reports
 
-The mod writes rotwk\scripts\AotRAccess.log. Attach it to bug reports.
+Run AotRAccess-Setup.exe and choose "Collect logs for a bug report" (the game may stay open). One zip appears in Downloads with the mod's, launcher's and game's logs, the newest crash dumps and the versions; it is copied too, so Ctrl+V puts it into a chat or letter. Say what you did and what went wrong. The installer sends nothing itself. Your Windows user name is masked in the text files but may appear in crash dumps. Saves are not included. The mod's own log is rotwk\scripts\AotRAccess.log.
 
 ## Building
 
-Visual Studio with the x86 C++ tools. build.ps1 builds the loader build\AotRAccess.asi and the core build\AotRAccessCore.dll, deploy.ps1 builds and copies into the game (game path at the top), make_release.ps1 -Version X makes the release archive. tools\ holds Python scripts that read the game's maps and files and produce data\. NOTEBOOK.md is the project's working log and holds spoilers.
+Visual Studio with the x86 C++ tools. build.ps1 builds the loader build\AotRAccess.asi and the core build\AotRAccessCore.dll, deploy.ps1 builds and copies into the game (game path at the top), make_release.ps1 -Version X makes the release archive and the installer (tools\installer). tools\ holds Python scripts that read the game's maps and files and produce data\. NOTEBOOK.md is the project's working log and holds spoilers.
 
 ## Licence
 

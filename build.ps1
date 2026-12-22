@@ -12,7 +12,8 @@ if (-not $vs) { throw 'Visual Studio C++ build tools not found' }
 $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars32.bat'
 $env:PATH = "$(Split-Path $vswhere);$env:PATH"  # vcvars calls vswhere by bare name
 New-Item -ItemType Directory -Force "$root\build\core", "$root\build\loader" | Out-Null
-$common = "/nologo /std:c++17 /O2 /MT /EHsc /utf-8 /W3 /I`"$root\lib\prism\include`""
+# /MP4: four files at a time, so a build stays short and leaves the running game its processor.
+$common = "/nologo /MP4 /std:c++17 /O2 /MT /EHsc /utf-8 /W3 /I`"$root\lib\prism\include`""
 
 function Quote($files) { ($files | ForEach-Object { "`"$($_.FullName)`"" }) -join ' ' }
 

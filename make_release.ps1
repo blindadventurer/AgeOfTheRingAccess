@@ -1,6 +1,10 @@
-# Builds the mod and packs a release archive: release\AotRAccess-<version>.zip.
-# The archive mirrors the game's rotwk folder: extract it straight into rotwk.
-# Same files as deploy.ps1, plus the licences and the README.
+# Builds the mod and the installer and packs a release into release\:
+#   AotRAccess-<version>.zip  mirrors the game's rotwk folder (extract it straight into rotwk):
+#                             same files as deploy.ps1, plus the licences, the README, proven.txt
+#                             (engines the mod was proven on) and setup.txt (the installer below)
+#   AotRAccess-Setup.exe      the installer; it downloads the newest AotRAccess-*.zip itself
+# Upload both to the GitHub release v<version>: the installer finds the zip by its name, and
+# older installers update themselves to the exe of the same release.
 param([Parameter(Mandatory = $true)][string]$Version)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -26,6 +30,7 @@ $files = @(
     @{ From = "$root\data\gates.txt";                   To = "$data\gates.txt" },
     @{ From = "$root\data\objscripts.txt";              To = "$data\objscripts.txt" },
     @{ From = "$root\data\naval.txt";                  To = "$data\naval.txt" },
+    @{ From = "$root\tools\installer\proven.txt";     To = "$data\proven.txt" },
     @{ From = "$root\lib\prism\third-party\prism\mpl-2.0.txt"; To = "$data\third-party\prism\mpl-2.0.txt" },
     @{ From = "$root\lib\prism\third-party\prism\NOTICE";      To = "$data\third-party\prism\NOTICE" },
     @{ From = "$root\vendor\ual-9.7.4\LICENSE.txt";     To = "$data\third-party\ultimate-asi-loader\LICENSE.txt" },
@@ -36,8 +41,14 @@ foreach ($f in $files) {
     New-Item -ItemType Directory -Force (Split-Path $f.To) | Out-Null
     Copy-Item $f.From $f.To -Force
 }
+# The installer, and what names it for the self-update of older ones.
+$setup = "$root\release\AotRAccess-Setup.exe"
+& "$root\tools\installer\build-setup.ps1" -OutExe $setup
+$setupVersion = (Get-Item $setup).VersionInfo.ProductVersion
+[IO.File]::WriteAllText("$data\setup.txt", ("version=$setupVersion", "sha256=$((Get-FileHash $setup -Algorithm SHA256).Hash.ToLower())",
+    "size=$((Get-Item $setup).Length)", '' -join "`r`n"))
 # The Windows user name must not leave this PC (paths compiled into a DLL): ASCII and UTF-16.
-foreach ($f in Get-ChildItem $stage -Recurse -File) {
+foreach ($f in @(Get-ChildItem $stage -Recurse -File) + (Get-Item $setup)) {
     $bytes = [IO.File]::ReadAllBytes($f.FullName)
     foreach ($enc in [Text.Encoding]::GetEncoding(28591), [Text.Encoding]::Unicode) {
         foreach ($skip in 0, 1) {
@@ -49,7 +60,11 @@ foreach ($f in Get-ChildItem $stage -Recurse -File) {
 }
 $zip = "$root\release\AotRAccess-$Version.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
-Compress-Archive -Path "$stage\*" -DestinationPath $zip
+# tar.exe (Windows 10+) writes entries with forward slashes whatever PowerShell runs this.
+& "$env:SystemRoot\System32\tar.exe" -a -c -f $zip -C $stage winmm.dll scripts
+if ($LASTEXITCODE -ne 0) { throw "packing failed ($LASTEXITCODE)" }
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
 Write-Host "Release $zip"
 Write-Host "SHA-256 $hash"
+Write-Host "Installer $setup ($setupVersion)"
+Write-Host "SHA-256 $((Get-FileHash $setup -Algorithm SHA256).Hash)"
