@@ -36,6 +36,17 @@ foreach ($f in $files) {
     New-Item -ItemType Directory -Force (Split-Path $f.To) | Out-Null
     Copy-Item $f.From $f.To -Force
 }
+# The Windows user name must not leave this PC (paths compiled into a DLL): ASCII and UTF-16.
+foreach ($f in Get-ChildItem $stage -Recurse -File) {
+    $bytes = [IO.File]::ReadAllBytes($f.FullName)
+    foreach ($enc in [Text.Encoding]::GetEncoding(28591), [Text.Encoding]::Unicode) {
+        foreach ($skip in 0, 1) {
+            if ($enc.GetString($bytes, $skip, $bytes.Length - $skip).IndexOf($env:USERNAME, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                throw "User name found in $($f.FullName)"
+            }
+        }
+    }
+}
 $zip = "$root\release\AotRAccess-$Version.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Compress-Archive -Path "$stage\*" -DestinationPath $zip

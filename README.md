@@ -1,91 +1,165 @@
 # AotR Access
 
-Мод, который делает Age of the Ring доступной для незрячих игроков: игра говорит через экранный диктор.
+Мод доступности для Age of the Ring: незрячие играют в стратегию по «Властелину Колец» с экранным диктором, с клавиатуры, без мыши.
 
-English below.
+English version below.
+
+## Важно: версия игры
+
+- Мод проверен на Age of the Ring 10.0.2.
+- 16 декабря 2026 вышла версия 10.1, сейчас на сайте игры 10.1.1. В ней разработчики заменили исполняемый файл игры, в который встраивается мод. На 10.1 и новее мод ещё не перенесён и не проверен, скорее всего он не загрузится.
+- Официальный установщик скачивает уже 10.1, а лаунчер предлагает обновить 10.0.2 перед запуском.
+- Следите за разделом [Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases): версия мода для новой игры появится там.
+
+## Ссылки для скачивания
+
+- Сама игра Age of the Ring, официальный установщик (standalone): [https://ageofthering.net/download](https://ageofthering.net/download). Около 20 ГБ. Бесплатно, оригинальная «Битва за Средиземье» не нужна: она уже внутри.
+- Запасная ссылка на тот же установщик: [страница Age of the Ring Standalone на ModDB](https://www.moddb.com/mods/the-horse-lords-a-total-modification-for-bfme/downloads/age-of-the-ring-version-90).
+- Мод доступности AotR Access: [раздел Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases).
 
 ## Что это
 
-- Age of the Ring — бесплатный мод для «Властелин Колец: Битва за Средиземье 2 — Под знаменем Короля-чародея». Ставится одним установщиком с сайта ageofthering.net.
-- AotR Access подключается к игре и озвучивает её через ваш экранный диктор с помощью библиотеки Prism. Проверено с NVDA.
-- Мод говорит по-русски.
-- Это ранняя тестовая версия. Многое уже работает, многое ещё нет. Пожалуйста, сообщайте о проблемах во вкладке Issues.
+- Age of the Ring — бесплатная игра на основе «Властелин Колец: Битва за Средиземье 2 — Под знаменем Короля-чародея»: сюжетная кампания, схватки на картах и пошаговая «Война Кольца».
+- AotR Access подключается к игре и озвучивает её через экранный диктор с помощью библиотеки Prism. Проверено с NVDA.
+- Слова самого мода пока только на русском. Тексты игры (названия, меню, задания) звучат на английском, как на экране. Английский язык мода в планах.
+- Это тестовая версия. О проблемах пишите во вкладке [Issues](https://github.com/blindadventurer/AgeOfTheRingAccess/issues).
 
 ## Что уже умеет
 
-- Читает меню: главное меню, кампании, схватку, настройки, сохранения, диалоги.
-- В бою есть сканер: список того, что вокруг, с расстоянием и направлением, по категориям: мои, цели, чужие, союзники, нейтральные. Украшения карты (заборы, леса, палатки) в списки чужих не попадают.
-- Цели миссий кампании: по каждому открытому заданию звучит один текущий шаг; навигатор сам заходит туда, где открывается закрытый проход. Пройдено много миссий кампании «Властелин Колец».
-- Приказы без мыши: идти, атаковать, «с боем к», маршрут к цели.
-- Режим команд: кнопки выделенного отряда или здания, книга заклинаний, магазин заклинаний.
-- Сводки боя: где враги и сколько их.
-- Карта «Войны Кольца»: ходы, армии, постройки (частично).
-- Меню тренировки для новичков: деньги, очки командования, бессмертие своих отрядов.
+- Меню: главное меню, кампании, схватка, настройки, сохранения, диалоги. Быстрый старт схватки и «Войны Кольца» по шагам.
+- Помощник миссии (F1): говорит, что делать сейчас, и предлагает готовые ответы: идти по маршруту, идти с боем, захватить флаг, подобрать предмет, применить умение, отвести раненого героя. Выбрали ответ, мод отдаёт приказ сам.
+- Сканер: что вокруг, с расстоянием и направлением, по категориям: свои, цели, чужие, союзники, нейтральные. Называет здоровье раненых и повреждённых.
+- Задания кампании: по каждому открытому заданию звучит один текущий шаг. Подсказки без спойлеров: только куда идти и что делать.
+- Маршруты: отряд идёт к цели по дорогам карты; если проход закрыт, мод сначала ведёт туда, где он открывается.
+- Приказы без мыши: идти, атаковать, идти с боем, захватить здание, умная атака всем войском.
+- Режим команд: умения, найм, улучшения, стройка, книга заклинаний, магазин заклинаний. Говорит, сколько ждать перезарядки.
+- Стройка: проверка места по правилам самой игры и поиск ближайшего подходящего.
+- Сводки боя: какие враги рядом, сколько их и где.
+- «Война Кольца»: карта, армии, постройки, найм, ходы врага и помощник, который задаёт вопросы по ходу и сам отдаёт приказы.
+- Меню тренировки для одиночной игры: деньги, командные очки, бессмертие своих отрядов, осада волнами, вечная скрытность, облегчённые испытания.
 
-## Что нужно
+## Что проверено, а что нет
 
-- Age of the Ring 10.0.2 (отдельная установка со своим лаунчером).
-- Windows, экранный диктор (NVDA рекомендуется).
-- Мод проверен на версии игры 2.01 (файл rotwk\game.dat). После обновления игры мод может отключиться, пока его не обновят.
+- Незрячий игрок прошёл с модом большую часть кампании «Властелин Колец» и дошёл до миссии «Пеларгир».
+- Подсказки для миссий после неё подготовлены по файлам игры, но в игре не проверены.
+- В «Войне Кольца» проверены ходы, найм, стройка, движение армий и бои в реальном времени. Автобой после помощника может сбить игру: выбирайте бой вручную и сохраняйтесь.
+- Сетевая игра не проверялась.
 
 ## Установка
 
-1. Скачайте архив из раздела Releases справа на странице.
-2. Найдите папку игры. В ней есть папка rotwk, например: F:\games\AgeoftheRing\rotwk.
-3. Распакуйте архив прямо в папку rotwk. В ней появятся файл winmm.dll и папка scripts.
-4. Запустите игру как обычно, через лаунчер Age of the Ring.
-5. При запуске вы услышите «AotR Access загружен».
+Для Age of the Ring 10.0.2:
 
-Если лаунчер обновлял игру, проверьте, что winmm.dll и папка scripts на месте. Лаунчер может удалить незнакомые ему файлы. Тогда распакуйте архив ещё раз.
+1. Скачайте архив AotRAccess из раздела [Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases).
+2. Закройте игру.
+3. Найдите папку игры. В ней есть папка rotwk, например: F:\games\AgeoftheRing\rotwk.
+4. Распакуйте архив прямо в папку rotwk. В ней появятся файл winmm.dll и папка scripts. Если ставите поверх старой версии мода, согласитесь на замену файлов.
+5. Запустите игру через лаунчер Age of the Ring.
+6. При запуске вы услышите «AotR Access загружен».
+
+Если после обновления игры мод молчит, проверьте, на месте ли winmm.dll и папка scripts.
 
 ## Удаление
 
 Удалите из папки rotwk файл winmm.dll, файл scripts\AotRAccess.asi и папку scripts\AotRAccess.
 
-## Основные клавиши
+## Клавиши
 
-В меню:
+Буквы указаны для русской раскладки, в скобках та же клавиша в английской.
 
-- Стрелки: двигаться по пунктам.
+### В меню
+
+- Стрелки: двигаться по пунктам. В списке буква переводит к строке на эту букву.
+- Tab и Shift+Tab: следующая и предыдущая группа пунктов.
+- Home и End: первый и последний пункт группы.
 - Enter: нажать.
-- Tab: следующая группа пунктов.
+- Э (апостроф): быстрый старт на экране схватки и «Войны Кольца».
 
-В бою:
+### Помощник миссии
 
-- Page Down и Page Up: следующий и предыдущий объект в сканере.
-- Ctrl+Page Down и Ctrl+Page Up: категория сканера.
-- Shift+Page Down и Shift+Page Up: подкатегория (все, герои, войска, постройки; в целях: «сейчас», затем подробные списки по заданиям).
-- End и Shift+End: подраздел внутри построек (добыча, войска, оборона, прочие) или войск (пехота, копейщики, лучники, конница, осадные, чудовища).
-- Home: повторить текущий объект.
-- Shift+Home: что это за объект. На цели миссии: чего игра ещё ждёт для её выполнения.
-- Ъ: что выделено: здоровье, ранг, враги рядом.
-- Х: деньги, командные очки (занято, всего, свободно) и идущие отсчёты миссии.
-- Ctrl+Ъ: читать реплики персонажей вслух или нет.
-- Alt+Б (запятая): умная атака: каждый выделенный отряд бьёт врага, против которого он сильнее; конница объезжает копейщиков.
-- При установке здания: End говорит, можно ли строить в центре экрана (по проверке самой игры), Enter ставит здание, а если в центре нельзя, само находит ближайшее подходящее место в 40 метрах. Для добывающего здания End называет доход, Shift+End ищет место выгоднее.
-- Ю (точка): выделить текущий объект.
-- Ctrl+Home: камера к объекту.
-- Ctrl+End: приказ на объект: идти, атаковать, войти.
+- F1: включить и выключить.
+- Page Down и Page Up: советы, а после выбора совета — ответы.
+- End: открыть ответы на совет, затем выбрать ответ.
+- Home: повторить совет; в ответах — вернуться к советам.
+- Shift+Home: чего ждёт игра.
+
+### Сканер
+
+- Page Down и Page Up: следующий и предыдущий объект.
+- Ctrl+Page Down и Ctrl+Page Up: категория.
+- Shift+Page Down и Shift+Page Up: подкатегория: все, герои, войска, постройки. В целях: «сейчас», затем подробные списки по заданиям.
+- End и Shift+End: подраздел построек или войск.
+- Home: повторить.
+- Shift+Home: что это за объект, а на цели миссии — чего игра ещё ждёт.
+- Ю (точка): выделить объект.
+
+### Приказы и бой
+
+- Q: выделить всё войско.
+- Ctrl+End: приказ на объект: идти, атаковать, войти, захватить.
 - Alt+End: идти к объекту с боем.
-- Ctrl+Shift+End: маршрут к цели миссии.
+- Ctrl+Shift+End: маршрут к цели.
+- Ctrl+Home: камера к объекту.
+- Б (запятая): сводка о врагах рядом.
+- Alt+Б: умная атака: каждый отряд бьёт врага, против которого он сильнее.
+- Shift+Б: атаковать ближайшего врага выбранного рода войск.
+- Ctrl+Б: выбрать род войск для этой атаки.
+- Ctrl+Shift+Б: включить и выключить автоматические сводки о врагах.
 - Ctrl+Shift+Home: сводка угроз.
-- Э (апостроф): режим команд. В нём Page Down и Page Up листают кнопки, Enter нажимает.
 - Enter и Backspace: левый и правый щелчок в центре экрана.
 - Равно и минус: камера ближе и дальше.
-- Ctrl+Shift+F9: меню тренировки.
+
+### Состояние и тексты
+
+- Ъ (правая квадратная скобка): что выделено: здоровье, ранг, враги рядом.
+- Х (левая квадратная скобка): деньги, командные очки, отсчёты миссии.
+- Ж (точка с запятой): прошлые надписи с экрана, с Shift — более новые.
+- Ctrl+Ъ: читать реплики персонажей вслух или нет.
+
+### Режим команд
+
+- Э (апостроф): включить и выключить.
+- Page Down и Page Up: кнопки.
+- Ctrl+Page Down и Ctrl+Page Up: следующий выделенный отряд или герой, затем книга заклинаний.
+- End: нажать. Если умению нужна цель, выберите её Page Down и нажмите End ещё раз.
+- Ctrl+End: применить умение сразу к ближайшей подходящей цели.
+- Shift+End: автоприменение умения.
+- Shift+Home: описание.
+
+### Стройка
+
+После выбора здания в режиме команд выйдите из режима клавишей Э:
+
+- End: какое здание ставится и можно ли строить в центре экрана.
+- Enter: поставить; если в центре нельзя, мод сам найдёт ближайшее место.
+- Shift+End: место с лучшим доходом для добывающего здания.
+
+### Карта «Войны Кольца»
+
+- Б (запятая): помощник. Page Down — вопросы и ответы, End — выбрать, Shift+Home — почему.
+- Page Down и Page Up: строки списка, с Ctrl — другой список.
+- End: действие с регионом или героем.
+- Shift+Home: подробности о регионе.
+- Shift+End: казна и ход.
+- Ctrl+End: закончить ход.
+- Э (апостроф): кнопки карты; в ответах помощника — назад.
+
+### Прочее
+
+- Ctrl+Shift+F9: меню тренировки. Page Down — пункты, End — применить.
+- Ctrl+Shift+F7 дважды: перенести выделенных к объекту сканера, если герой застрял.
 
 ## Журнал
 
-Мод пишет журнал в rotwk\scripts\AotRAccess.log. Если что-то не так, приложите этот файл к сообщению об ошибке.
+Мод пишет журнал в rotwk\scripts\AotRAccess.log. Приложите его к сообщению об ошибке.
 
 ## Сборка из исходников
 
 - Нужен Visual Studio с инструментами C++ для x86.
-- build.ps1 собирает build\AotRAccess.asi.
+- build.ps1 собирает загрузчик build\AotRAccess.asi и ядро build\AotRAccessCore.dll.
 - deploy.ps1 собирает и копирует мод в игру. Путь к игре записан в начале файла.
-- make_release.ps1 собирает архив релиза в папку release.
+- make_release.ps1 -Version X собирает архив релиза в папку release.
 - Папка tools: скрипты на Python, которые читают карты и файлы игры и готовят данные в папке data.
-- NOTEBOOK.md: рабочий журнал проекта: что доказано, что нет, история тестов.
+- NOTEBOOK.md: рабочий журнал проекта. В нём есть спойлеры.
 
 ## Лицензия
 
@@ -97,45 +171,74 @@ Age of the Ring принадлежит команде Age of the Ring. «Бит�
 
 # AotR Access (English)
 
-A mod that makes Age of the Ring playable for blind players: the game speaks through your screen reader.
+An accessibility mod for Age of the Ring: blind players play the Lord of the Rings strategy game with a screen reader and a keyboard, without a mouse.
+
+## Important: game version
+
+- The mod is proven on Age of the Ring 10.0.2.
+- Version 10.1 came out on 16 December 2026; the site now has 10.1.1. It replaced the game executable the mod hooks into. The mod has not been ported to or tested on 10.1 and newer; most likely it will not load there.
+- The official installer already gives you 10.1, and the launcher asks to update 10.0.2 before it starts the game.
+- Watch [Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases) for a build for the new game version.
+
+## Downloads
+
+- The game, official standalone installer: [https://ageofthering.net/download](https://ageofthering.net/download). About 20 GB, free; the original Battle for Middle-earth games are not needed.
+- The same installer on ModDB: [Age of the Ring Standalone](https://www.moddb.com/mods/the-horse-lords-a-total-modification-for-bfme/downloads/age-of-the-ring-version-90).
+- The accessibility mod: [Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases).
 
 ## What it is
 
-- Age of the Ring is a free mod for The Lord of the Rings: The Battle for Middle-earth II: The Rise of the Witch-king, installed with one installer from ageofthering.net.
+- Age of the Ring is a free game built on The Battle for Middle-earth II: The Rise of the Witch-king: a story campaign, skirmishes and the turn-based War of the Ring.
 - AotR Access hooks into the game and speaks it through your screen reader with the Prism library. Tested with NVDA.
-- Speech is in Russian for now. Translations are welcome.
-- This is an early test version. Please report problems in Issues.
+- The mod's own words are in Russian only for now; the game's texts are read in English. English speech is planned.
+- This is a test version. Please report problems in [Issues](https://github.com/blindadventurer/AgeOfTheRingAccess/issues).
 
 ## Features
 
-- Menus read aloud: main menu, campaigns, skirmish, options, saves, dialogs.
-- An object scanner in battle: what is around you, with distance and direction, by category.
-- Campaign objectives with step-by-step places to go. Much of the Lord of the Rings campaign has been played through.
-- Orders without the mouse: move, attack, attack-move, walk a route to the objective.
-- Command mode: buttons of the selected unit or building, spell book, spell store.
-- Battle reports: where the enemies are and how many.
-- War of the Ring map: turns, armies, buildings (partly).
-- A training menu for newcomers: money, command points, immortal own units.
+- Menus, saves and dialogs read aloud, with a step-by-step quick start for skirmish and War of the Ring.
+- Mission assistant (F1): says what to do now and offers answers it carries out itself: walk the route, fight on the way, capture a flag, take an item, use an ability, pull back a wounded hero.
+- Object scanner by category, with distance, direction and health.
+- One current step for each open campaign objective, without spoilers.
+- Routes along the map's roads, through the place that opens a closed way first.
+- Orders without the mouse: move, attack, attack-move, capture, smart attack with the whole army.
+- Command mode: abilities, recruiting, upgrades, building, spell book and spell store, with recharge times.
+- Building placement checked by the game's own rules.
+- Battle reports: which enemies are near, how many and where.
+- War of the Ring map with an assistant that asks questions and gives the orders.
+- Single-player training menu: money, command points, immortal own units, siege waves, eternal stealth, eased trials.
 
-## Requirements
+## Tested and untested
 
-- Age of the Ring 10.0.2 (standalone install with its own launcher).
-- Windows and a screen reader (NVDA recommended).
-- Proven on game version 2.01 (rotwk\game.dat). A game update may switch the mod off until it is updated.
+- A blind player has played most of the Lord of the Rings campaign with the mod and reached the Pelargir mission. Hints for later missions were made from the game's files and are not tested in play.
+- In War of the Ring, turns, recruiting, building, army moves and real-time battles are tested. Auto-resolve from the assistant can upset the game: fight in real time and save often.
+- Online play is not tested.
 
 ## Install
 
-1. Download the archive from Releases.
-2. Find the game folder with the rotwk folder inside, for example F:\games\AgeoftheRing\rotwk.
-3. Extract the archive straight into rotwk: winmm.dll and a scripts folder appear there.
-4. Start the game through the Age of the Ring launcher as usual.
-5. You hear "AotR Access загружен" at start.
+For Age of the Ring 10.0.2:
 
-After a launcher update, check that winmm.dll and the scripts folder are still there; extract again if not.
+1. Download the AotRAccess archive from [Releases](https://github.com/blindadventurer/AgeOfTheRingAccess/releases) and close the game.
+2. Find the game folder with the rotwk folder inside, for example F:\games\AgeoftheRing\rotwk.
+3. Extract the archive straight into rotwk: winmm.dll and a scripts folder appear there. Over an older version of the mod, agree to replace the files.
+4. Start the game through the Age of the Ring launcher. You hear "AotR Access загружен" at start.
 
 ## Uninstall
 
 Delete winmm.dll, scripts\AotRAccess.asi and the scripts\AotRAccess folder from rotwk.
+
+## Main keys (US layout)
+
+- Menus: arrows, Tab for the next group, Enter to press, apostrophe for the quick start.
+- F1: mission assistant. Page Down/Up: advice or answers, End: choose, Home: repeat or back, Shift+Home: what the game waits for.
+- Page Down/Up: scanner objects; with Ctrl: category; with Shift: subcategory. Home: repeat, Shift+Home: describe, period: select.
+- Q: select the whole army.
+- Ctrl+End: order to the object. Alt+End: attack-move. Ctrl+Shift+End: route to the objective. Ctrl+Home: camera there.
+- Comma: enemies near. Alt+comma: smart attack. Shift+comma: attack the nearest. Ctrl+comma: choose the enemy type.
+- Right bracket: the selection. Left bracket: money, command points, countdowns. Semicolon: earlier on-screen texts.
+- Apostrophe: command mode. Page Down/Up: buttons, End: press, Ctrl+End: quick cast, Ctrl+Page Down/Up: next selected unit, then the spell book.
+- Enter and Backspace: left and right click at the screen centre. Equals and minus: camera closer and farther.
+- War of the Ring map: comma: assistant, Shift+End: treasury and turn, Ctrl+End: end the turn.
+- Ctrl+Shift+F9: training menu.
 
 ## Log
 
@@ -143,7 +246,7 @@ The mod writes rotwk\scripts\AotRAccess.log. Attach it to bug reports.
 
 ## Building
 
-Visual Studio with the x86 C++ tools; build.ps1 builds build\AotRAccess.asi, deploy.ps1 builds and copies into the game (game path at the top), make_release.ps1 makes the release archive. tools\ holds Python scripts that read the game's maps and files and produce data\. NOTEBOOK.md is the project's working log.
+Visual Studio with the x86 C++ tools. build.ps1 builds the loader build\AotRAccess.asi and the core build\AotRAccessCore.dll, deploy.ps1 builds and copies into the game (game path at the top), make_release.ps1 -Version X makes the release archive. tools\ holds Python scripts that read the game's maps and files and produce data\. NOTEBOOK.md is the project's working log and holds spoilers.
 
 ## Licence
 
