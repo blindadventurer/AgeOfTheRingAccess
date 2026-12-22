@@ -186,7 +186,9 @@ $cases['github'] = {
     Check ($exit -eq 0 -and $log -match 'found the game \(registry') 'the installed game is found through the registry'
 }
 
+$Only = @($Only -split ',' | Where-Object { $_ })  # pwsh -File hands "a,b" over as one string
 $names = @($cases.Keys | Where-Object { -not $Only -or $Only -contains $_ })
+if (-not $names -or @($Only | Where-Object { $_ -notin $cases.Keys })) { throw "unknown case in -Only: $Only" }
 $sandbox = Join-Path $base 'cases'
 if (Test-Path -LiteralPath $sandbox) { Remove-Item -LiteralPath $sandbox -Recurse -Force }
 $clock = [Diagnostics.Stopwatch]::StartNew()

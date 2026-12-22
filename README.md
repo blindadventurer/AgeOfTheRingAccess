@@ -8,7 +8,7 @@ English version below.
 
 - Мод работает с Age of the Ring 10.1.1, её сейчас даёт официальный установщик вместе с обновлением в лаунчере. Место установки прежнее, папка rotwk.
 - На 10.1.1 проверены в игре запуск, меню и схватка: сканер, выделение, стройка, режим команд.
-- Кампания и «Война Кольца» проверены в игре на прошлой версии, 10.0.2. На 10.1.1 они в игре ещё не проверены. Подсказки миссий в версии мода 0.2.0 составлены по картам 10.0.2, поэтому в нескольких миссиях могут расходиться с новыми заданиями.
+- Кампания и «Война Кольца» проверены в игре на прошлой версии, 10.0.2. На 10.1.1 они в игре ещё не проверены. Подсказки миссий с версии мода 0.2.1 составлены по картам 10.1.1.
 
 ## Ссылки для скачивания
 
@@ -188,7 +188,7 @@ An accessibility mod for Age of the Ring: blind players play the Lord of the Rin
 
 - The mod works with Age of the Ring 10.1.1, which the official installer and the launcher's update give you now. It still goes into the rotwk folder.
 - Tested in play on 10.1.1: start, menus and skirmish (scanner, selection, building, command mode).
-- The campaign and War of the Ring were tested in play on the previous version, 10.0.2. They have not been tested in play on 10.1.1 yet. The mission hints in mod version 0.2.0 were made from the 10.0.2 maps, so in a few missions they may not match the new objectives.
+- The campaign and War of the Ring were tested in play on the previous version, 10.0.2. They have not been tested in play on 10.1.1 yet. Since mod version 0.2.1 the mission hints are made from the 10.1.1 maps.
 
 ## Downloads
 
